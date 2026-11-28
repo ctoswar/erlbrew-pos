@@ -1,3 +1,16 @@
 {
-  "$schema": "https://opencode.ai/config.json"
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "meta-ads": {
+        "type": "remote",
+        "url": "https://mcp.facebook.com/ads",
+        "oauth": {
+          "client_id": "1550252346940006",
+          "callback_port": 19876,
+          "redirect_uri": "http://localhost:19876/callback"
+        }
+      }
+    }
+  }
 }

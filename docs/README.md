@@ -1,5 +1,14 @@
 # Erlbrew Café POS — Full Technical Documentation
 
+> **Scope note.** This document is the deep technical reference for the original
+> v1 POS architecture (frontend, backend, schema, Sheets, auth). It has been
+> spot-updated for accuracy, but the [root README](../README.md) is the
+> canonical overview of the current system (v2.0.0) — it covers the Rust print
+> server, the Flutter customer app, loyalty, locations, integrations,
+> accounting, insights, the offline PWA layer and the CI pipeline. See
+> [“What changed since v1”](#13-what-changed-since-v1) at the bottom of this
+> document for the delta.
+
 ## Table of Contents
 1. [System Overview](#1-system-overview)
 2. [Architecture](#2-architecture)
@@ -13,12 +22,13 @@
 10. [Print Server & Hardware Integration](#10-print-server--hardware-integration)
 11. [Bug Fixes Applied](#11-bug-fixes-applied)
 12. [Recent Feature Changes](#12-recent-feature-changes)
+13. [What changed since v1](#13-what-changed-since-v1)
 
 ---
 
 ## 1. System Overview
 
-**Erlbrew Café POS** is a full-stack tablet-optimized Point of Sale system for a coffee shop. It runs on two processes:
+**Erlbrew Café POS** is a full-stack tablet-optimized Point of Sale system for a coffee shop. The v1 core is two processes; v2 adds a customer app and a Rust print server (see [What changed since v1](#13-what-changed-since-v1)):
 
 | Process | Port | Purpose |
 |---|---|---|
@@ -28,12 +38,13 @@
 **Two browsers/machines share state** via the same MySQL database and periodic polling (15s intervals).
 
 ### Tech Stack
-- **Frontend**: React 18 + TypeScript + Vite 5 (ESM)
-- **Backend**: Node.js + Express 4 (ESM modules)
+- **Frontend**: React 18 + TypeScript + Vite 8 (ESM)
+- **Backend**: Node.js 22 + Express 4 (ESM modules)
 - **Database**: MySQL 8 (accessed via `mysql2/promise`)
 - **Auth**: JWT (`jsonwebtoken`) with bcrypt password hashing
 - **Sheets**: Google Sheets API v4 via `googleapis`
-- **Styling**: Custom CSS with CSS Variables — no CSS framework
+- **Styling**: Tailwind CSS 3.4 + CSS variables in `src/styles/global.css`
+- **Print server**: Rust (axum + Tokio) on the Raspberry Pi
 
 ### Deployment Architecture
 ```
@@ -195,8 +206,8 @@ interface CartItem {
 
 ```typescript
 // Public (no auth) — used by KitchenBoard, Dashboard, TimeKeeping
-apiGet<T>(path)        // GET /api/...  (cookie-based session)
-apiPost<T>(path, body) // POST /api/... (cookie-based session)
+apiGet<T>(path)        // GET /api/...
+apiPost<T>(path, body) // POST /api/...
 
 // Admin (Bearer token required)
 apiAdminGet<T>(path)
@@ -237,7 +248,7 @@ apiAdminDelete<T>(path)
 - TLS bypass set at top of file (before imports): `process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'` — allows HTTPS connections to Pi print server with self-signed cert
 - CORS: production requires `CORS_ORIGINS=https://yourdomain.com` env var; no wildcard
 - Rate limiting: 10 login attempts/15min, 100 API requests/minute
-- DB pool: MySQL with `+08:00` timezone, auto-seeds 16 menu items if `menu_items` table is empty
+- DB pool: MySQL with `+08:00` timezone. **No auto-seed** — the schema is created from `server/src/db/init.sql` and menu items are managed from the Admin panel (auto-seeding was removed to prevent accidental production overwrites)
 - JWT secret required: exits with `FATAL` if not set
 
 ### 4.2 Routes Overview
@@ -564,7 +575,7 @@ Sheet3 is written on every Dashboard load (2s debounce after orders change) and 
 - `JWT_SECRET` must be set — server refuses to start without it
 - Rate limiting: 10 login attempts/15min per IP; 100 API requests/min per IP
 - CORS: whitelist only; no wildcard in production
-- `credentials: true` for all frontend fetch calls (cookie-based)
+- Auth is **Bearer-token based** (`Authorization: Bearer <token>`); no cookies are used, so no CSRF token is required
 - Auth failures logged with specific error codes: `NO_TOKEN`, `TOKEN_EXPIRED`, `INVALID_TOKEN`, `AUTH_FAILED`
 
 ---
@@ -672,7 +683,10 @@ The following bugs were identified and fixed during development:
 | Shift Supervisor | POS + Dashboard + Kitchen Board |
 | Manager | All screens + Admin panel (menu, inventory, staff, recipes) |
 
-Admin routes (`/admin`) are shown to all roles via `staff.role` check in Topbar. API-level protection is handled by `authMiddleware` — any authenticated staff can access admin routes; client-side hides admin tab for non-managers.
+Admin screens are reachable by any authenticated staff in the UI, but the API
+enforces the role server-side: `adminMiddleware` requires `role === 'Manager'`
+for Manager-only endpoints (staff writes, void/refund, COGS reset, inventory
+cost reset, integrations, accounting, insights, backup, audit log).
 
 ## 12. Recent Feature Changes
 
@@ -682,3 +696,58 @@ Admin routes (`/admin`) are shown to all roles via `staff.role` check in Topbar.
 | Cash Drawer Transactions | New `cash_drawer_transactions` table. Cash sales auto-logged. Cash in/out with reasons via Admin UI. Full transaction history with running balance. |
 | Cash Drawer Quick Access | 💰 button on Topbar to open physical drawer from any screen. |
 | Takeout Name Required | Name input now shows for both dine-in and takeout. Takeout requires a name to proceed to checkout. |
+
+---
+
+## 13. What changed since v1
+
+The sections above describe the original v1 POS. v2.0.0 added the following —
+the [root README](../README.md) documents all of it in detail.
+
+### New deployables
+
+- **Rust print server** (`print-server/`) — the Python server was replaced by an
+  axum/Tokio binary that keeps one Bluetooth RFCOMM socket open between jobs.
+  Same HTTP contract (`/print`, `/open-drawer`, `/health`), so no frontend or
+  backend change was needed. See [print-server/README.md](../print-server/README.md).
+- **Flutter customer app** (`erlbrew_app/`) — loyalty rewards, pickup orders,
+  QR point scanning, Google sign-in and PayMongo checkout, shipped as a Web PWA
+  (Docker port `3005`) and an Android build (`com.erlbrew.app`). See
+  [erlbrew_app/README.md](../erlbrew_app/README.md).
+
+### New backend subsystems
+
+- **Locations** — `locations` table plus the `locationScope` middleware; inventory
+  is keyed `(id, location_id)` and non-Manager staff are pinned to their branch.
+- **Transfers** — `inventory_transfers` with a
+  `pending → approved → in_transit → received` lifecycle.
+- **Loyalty** — points, rewards catalog, redemptions and ZUS-style missions.
+- **Customers** — CRM with **PII encrypted at rest** (AES-256-GCM) and HMAC blind
+  indexes for email/phone lookup.
+- **Firebase** — `firebase-login` token exchange, customer account auto-provisioning,
+  Firestore notifications.
+- **Payment gateways** — PayMongo, GrabFood, FoodPanda behind feature flags, with
+  HMAC-verified webhooks and `payment_events` idempotency.
+- **Accounting** — QuickBooks Online (daily invoices + supplier bills) and Xero
+  (invoices + bank reconciliation), mock-first with dry-run support.
+- **Insights** — deterministic menu/forecast/optimization/pricing/staffing
+  analytics, with an optional Ollama briefing layer (`--profile ai`).
+- **Email marketing** — SMTP configurable from the UI, campaigns stored in
+  `marketing_campaigns`.
+- **Audit log**, **supplier invoices**, **payroll**, **staff schedules**,
+  **company settings** and a **SQL backup** endpoint.
+
+### Frontend additions
+
+- Offline PWA layer — service worker, IndexedDB order queue and background sync.
+- Live updates over **SSE** (`/api/events`) instead of polling only.
+- Recharts dashboards, jsPDF/ExcelJS exports, QR codes for gateway checkout.
+- Light/dark theme tokens, adjustable font size, fullscreen and tablet ergonomics.
+- `customerName` replaced the legacy `table` field across the order pipeline.
+
+### Platform
+
+- Docker Compose stack (`infra/docker-compose.yml`) with nginx TLS termination,
+  a `3004` HTTPS frontend and the `3005` customer PWA.
+- GitLab CI: type-check, server tests, print-server tests, frontend build and
+  gitleaks secret scanning.

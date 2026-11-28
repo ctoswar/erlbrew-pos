@@ -13,15 +13,15 @@ Authenticate staff member via RFID+PIN or username+password.
 **Request Body:**
 ```json
 {
-  "rfid": "RF001",
-  "pin": "1234"
+  "rfid": "RFID_EXAMPLE_1",
+  "pin": "0000"
 }
 ```
 OR
 ```json
 {
   "username": "Luis Garcia",
-  "password": "3456"
+  "password": "0000"
 }
 ```
 
@@ -98,7 +98,7 @@ Create a new order (requires auth).
 **Request Body:**
 ```json
 {
-  "staff_id": "RF001",
+  "staff_id": "RFID_EXAMPLE_1",
   "staff_name": "Jane Dela Cruz",
   "items": [
     {

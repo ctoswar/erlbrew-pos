@@ -38,23 +38,28 @@ We will work with you to understand and resolve the issue before any public disc
 ### Authentication
 
 - JWT tokens with `JWT_SECRET` (minimum 32 characters, randomly generated)
-- Staff login rate-limited to **10 attempts per minute**
+- Staff login rate-limited to **10 attempts per 15 minutes** per IP; the whole `/api` namespace is limited to 100 requests/minute
 - RFID card + PIN two-factor authentication for staff operations
+- PINs are stored as **bcrypt hashes**; admin passwords use a separate bcrypt hash
+- Staff tokens expire after 1 day, customer tokens after 30 days
 - Tokens stored in `localStorage` (not transmitted in cookies to avoid CSRF)
 
 ### Data Protection
 
 - **Payment data**: We do not store credit card numbers, full e-wallet IDs, or payment credentials. Only payment method type and reference numbers are recorded.
-- **Staff credentials**: PINs and RFID values are stored in the database. In a real deployment, PINs should be hashed (bcrypt) — this is a known hardening step.
-- **Environment secrets**: `JWT_SECRET`, `DATABASE_URL`, and `GOOGLE_SERVICE_ACCOUNT_KEY` must never be committed to git. The `.env` file is gitignored.
+- **Customer PII**: Names, phone numbers, emails and notes are encrypted at rest with AES-256-GCM; lookups use HMAC blind indexes, so the server never needs a plaintext scan.
+- **Integration secrets**: Gateway and accounting credentials are encrypted at rest and only ever returned masked.
+- **Environment secrets**: `JWT_SECRET`, `DATABASE_URL`, `INTEGRATION_ENC_KEY`, and `GOOGLE_SERVICE_ACCOUNT_KEY` must never be committed to git. The `.env` file is gitignored.
 
 ### API Security
 
 - All write endpoints require `Authorization: Bearer <token>` header
-- Admin-only endpoints (staff delete, order void/refund, COGS reset) require `role: 'admin'`
+- Manager-only endpoints (staff writes, order void/refund, COGS reset, inventory cost reset, integrations, accounting, insights, backup, audit log) require `role: 'Manager'` and are enforced server-side
 - CORS restricted to configured origins via `CORS_ORIGINS` env var
 - Input validation on all endpoints (required fields, type checks)
 - Parameterized SQL queries — no string concatenation in queries
+- Inbound payment webhooks are HMAC-verified (timing-safe) and de-duplicated through a unique `(provider, event_id)` key
+- Admin actions (void, refund, staff changes, adjustments) are recorded in the `audit_logs` table
 
 ### Infrastructure
 
@@ -67,15 +72,12 @@ We will work with you to understand and resolve the issue before any public disc
 
 These are known areas for hardening. Contributions welcome:
 
-1. **PIN hashing** — PINs are stored as plaintext in the database. Should use bcrypt/argon2.
-2. **JWT expiration** — Tokens currently do not expire. Add `expiresIn` to JWT signing.
-3. **Refresh tokens** — No refresh token rotation. Session management could be improved.
-4. **HTTPS in production** — Self-signed certs are used for development. Production should use Let's Encrypt or equivalent.
-5. **Rate limiting** — Only login is rate-limited. Other endpoints (order creation, etc.) should be too.
-6. **Audit logging** — No centralized audit trail for admin actions (void, refund, staff delete).
-7. **CSRF protection** — No CSRF tokens. Acceptable for API-only backend with JWT, but should be reconsidered if cookies are ever used.
-8. **`minimatch`/`glob` chain via `exceljs` (root)** — `exceljs@4.4.0` → `archiver` → `glob`/`minimatch` (< 11.0.1, GHSA-g3hv-75wg-m249; glob GHSA-3g3m-2fjr-6pw4). Advisories are DoS-class (CWE-405 / signal-bypass traversal) in glob pattern matching; the Excel export feature (`AdminReports.tsx`) only invokes internal fixed patterns, never attacker-controlled globs. No compatible upstream release on the pinned chain (fix needs minimatch ≥ 11 / glob ≥ 14.0.2). Accepted risk; revisit when exceljs or glob repackages its bundling.
-9. **`glob`/`gaxios` chain via `firebase-admin` (server)** — `firebase-admin@14.5.0` → `@google-cloud/firestore-api` pins the same fresh glob/minimatch advisories through `gaxios@7.1.3` / `gcp-metadata@8.1.4` / `google-gax@5.0.8`. Same DoS-class exposure in transitive internals (token refresh/metadata fetch), no in-range fix yet. Bumped to 14.5.0 in [#288](https://github.com/ctoswar/erlbrew-pos/pull/288) specifically to remove the nested `uuid@9.0.1` advisory (GHSA-w5hq-g745-h8pq, CVSS 7.5), which was the higher-severity alert. Clear these via a future minor refresh once Google publishes patched deps.
+1. **Legacy plaintext PINs** — PINs created through the Admin panel are bcrypt-hashed, but PINs seeded directly in the database (the demo rows in `init.sql`) are still plaintext and are accepted at login for backwards compatibility. Rotate or remove them.
+2. **Refresh tokens** — No refresh token rotation. Staff sessions simply expire after 1 day and the user logs in again.
+3. **HTTPS in production** — Self-signed certs are used for development. Production should use Let's Encrypt or equivalent.
+4. **CSRF protection** — No CSRF tokens. Acceptable for API-only backend with JWT, but should be reconsidered if cookies are ever used.
+5. **`minimatch`/`glob` chain via `exceljs` (root)** — `exceljs@4.4.0` → `archiver` → `glob`/`minimatch` (< 11.0.1, GHSA-g3hv-75wg-m249; glob GHSA-3g3m-2fjr-6pw4). Advisories are DoS-class (CWE-405 / signal-bypass traversal) in glob pattern matching; the Excel export feature (`AdminReports.tsx`) only invokes internal fixed patterns, never attacker-controlled globs. No compatible upstream release on the pinned chain (fix needs minimatch ≥ 11 / glob ≥ 14.0.2). Accepted risk; revisit when exceljs or glob repackages its bundling.
+6. **`glob`/`gaxios` chain via `firebase-admin` (server)** — `firebase-admin@14.5.0` → `@google-cloud/firestore-api` pins the same fresh glob/minimatch advisories through `gaxios@7.1.3` / `gcp-metadata@8.1.4` / `google-gax@5.0.8`. Same DoS-class exposure in transitive internals (token refresh/metadata fetch), no in-range fix yet. Bumped to 14.5.0 in [#288](https://github.com/ctoswar/erlbrew-pos/pull/288) specifically to remove the nested `uuid@9.0.1` advisory (GHSA-w5hq-g745-h8pq, CVSS 7.5), which was the higher-severity alert. Clear these via a future minor refresh once Google publishes patched deps.
 
 ## Environment Variables
 
@@ -83,9 +85,11 @@ The following must be kept secret and **never committed**:
 
 | Variable | Purpose |
 | -------- | ------- |
-| `JWT_SECRET` | Signs authentication tokens (min 32 chars) |
+| `JWT_SECRET` | Signs authentication tokens (min 32 chars) and is the fallback encryption key |
 | `DATABASE_URL` | MySQL connection string |
+| `INTEGRATION_ENC_KEY` | Encrypts integration secrets at rest (falls back to `JWT_SECRET`) |
 | `GOOGLE_SERVICE_ACCOUNT_KEY` | Google Sheets API credentials |
+| `FIREBASE_SERVICE_ACCOUNT_KEY` | Firebase Admin credentials for sign-in |
 | `GOOGLE_SHEETS_ID` | Spreadsheet identifier (low risk but keep private) |
 
 ## Dependency Auditing

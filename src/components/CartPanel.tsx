@@ -75,7 +75,7 @@ export const CartPanel: React.FC<Props> = ({
             </div>
           </div>
           {!isEmpty && (
-            <button onClick={onClearCart} className="text-[11px] md:text-[9px] text-erl-danger font-semibold tracking-wide uppercase hover:opacity-80 transition-opacity px-3 py-2 md:px-2 md:py-1 rounded-lg hover:bg-erl-danger/5 min-h-[44px] md:min-h-0 flex items-center">
+            <button onClick={onClearCart} className="pos-cart-clear text-[11px] md:text-[9px] text-erl-danger font-semibold tracking-wide uppercase hover:opacity-80 transition-opacity px-3 py-2 md:px-2 md:py-1 rounded-lg hover:bg-erl-danger/5 min-h-[44px] md:min-h-0 flex items-center">
               Clear All
             </button>
           )}
@@ -330,7 +330,7 @@ const CartItemRow: React.FC<CartItemRowProps> = ({
   const linePrice = (item.price + modPrice) * qty;
 
   return (
-    <div className="flex gap-3 px-4 md:px-5 lg:px-6 py-3 md:py-3.5 border-b border-erl-accent/[0.03] transition-all duration-200 ease-out hover:bg-erl-accent/[0.015] group">
+    <div className="flex items-baseline gap-3 px-4 md:px-5 lg:px-6 py-3 md:py-3.5 border-b border-erl-accent/[0.03] transition-all duration-200 ease-out hover:bg-erl-accent/[0.015] group">
       {/* Left: item info */}
       <div className="flex-1 min-w-0 flex flex-col gap-1">
         {/* Name row */}
@@ -343,9 +343,6 @@ const CartItemRow: React.FC<CartItemRowProps> = ({
             <div className="text-xs md:text-[10px] text-erl-text-muted mt-0.5">
               {formatCurrency(item.price)} each
             </div>
-          </div>
-          <div className="text-sm md:text-[14px] font-bold text-erl-accent whitespace-nowrap tabular-nums">
-            {formatCurrency(linePrice)}
           </div>
         </div>
 
@@ -396,29 +393,34 @@ const CartItemRow: React.FC<CartItemRowProps> = ({
         )}
       </div>
 
-      {/* Right: qty stepper */}
-      <div className="flex flex-col items-center gap-1.5 justify-center">
-        <button
-          onClick={() => onUpdateQty(1)}
-          className="w-9 h-9 md:w-8 md:h-8 rounded-xl bg-erl-elevated border border-erl-border-default text-erl-accent text-base md:text-sm flex items-center justify-center cursor-pointer transition-all duration-150 hover:bg-erl-accent hover:text-erl-base hover:border-erl-accent hover:shadow-md active:scale-95"
-        >
-          +
-        </button>
-        <span className="text-base md:text-sm font-bold text-erl-text-primary min-w-6 md:min-w-5 text-center tabular-nums">
-          {qty}
-        </span>
-        <button
-          onClick={() => onUpdateQty(-1)}
-          className={`
-            w-9 h-9 md:w-8 md:h-8 rounded-xl text-base md:text-sm flex items-center justify-center transition-all duration-150 active:scale-95
-            ${qty <= 1
-              ? "bg-erl-base border border-erl-border-subtle text-erl-text-faint opacity-40"
-              : "bg-erl-elevated border border-erl-border-default text-erl-text-secondary cursor-pointer hover:bg-erl-danger hover:text-white hover:border-erl-danger"
-            }
-          `}
-        >
-          −
-        </button>
+      {/* Right: price + qty stepper (horizontal, vertically centred with the item name) */}
+      <div className="flex flex-col items-end gap-1.5 shrink-0">
+        <div className="text-sm md:text-[14px] font-bold text-erl-accent whitespace-nowrap tabular-nums">
+          {formatCurrency(linePrice)}
+        </div>
+        <div className="flex items-center gap-1.5">
+          <button
+            onClick={() => onUpdateQty(-1)}
+            aria-label={qty <= 1 ? `Remove ${item.name}` : `Decrease ${item.name} quantity`}
+            className="w-10 h-10 md:w-8 md:h-8 rounded-xl bg-erl-elevated border border-erl-border-default text-erl-text-secondary flex items-center justify-center cursor-pointer transition-all duration-150 hover:bg-erl-danger hover:text-white hover:border-erl-danger active:scale-95"
+          >
+            {qty <= 1 ? (
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" /><path d="M10 11v6" /><path d="M14 11v6" /></svg>
+            ) : (
+              "−"
+            )}
+          </button>
+          <span className="text-base md:text-sm font-bold text-erl-text-primary min-w-6 md:min-w-5 text-center tabular-nums">
+            {qty}
+          </span>
+          <button
+            onClick={() => onUpdateQty(1)}
+            aria-label={`Increase ${item.name} quantity`}
+            className="w-10 h-10 md:w-8 md:h-8 rounded-xl bg-erl-elevated border border-erl-border-default text-erl-accent text-base md:text-sm flex items-center justify-center cursor-pointer transition-all duration-150 hover:bg-erl-accent hover:text-erl-base hover:border-erl-accent hover:shadow-md active:scale-95"
+          >
+            +
+          </button>
+        </div>
       </div>
     </div>
   );

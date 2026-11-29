@@ -73,6 +73,29 @@ export const POSScreen: React.FC<Props> = ({ staff, onLogout }) => {
     if (KIOSK_MODE) installKioskFullscreen();
   }, []);
 
+  // iOS Safari keeps fixed elements behind the on-screen keyboard (the layout viewport does not
+  // shrink). Track the visual viewport so the mobile cart sheet stays above the keyboard.
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const root = document.documentElement;
+    const sync = () => {
+      const hidden = Math.round(window.innerHeight - vv.height - vv.offsetTop);
+      root.style.setProperty("--pos-sheet-bottom", `${hidden > 80 ? hidden : 0}px`);
+      // While the keyboard is up the sheet keeps its full header (the NAME field must stay visible)
+      root.classList.toggle("pos-sheet-keyboard", hidden > 80);
+    };
+    sync();
+    vv.addEventListener("resize", sync);
+    vv.addEventListener("scroll", sync);
+    return () => {
+      vv.removeEventListener("resize", sync);
+      vv.removeEventListener("scroll", sync);
+      root.style.removeProperty("--pos-sheet-bottom");
+      root.classList.remove("pos-sheet-keyboard");
+    };
+  }, []);
+
   const { cart, discount, addItem, updateQty, clearCart, applyDiscount, removeDiscount, addNote } = useCart();
 
   useEffect(() => {
@@ -218,7 +241,7 @@ export const POSScreen: React.FC<Props> = ({ staff, onLogout }) => {
             </button>
           </div>
         </div>
-        <div className="flex-1 overflow-hidden flex flex-col min-h-0">
+        <div className="cart-bottomsheet-body flex-1 overflow-hidden flex flex-col min-h-0">
           <CartPanel
             cart={cart}
             discount={discount}

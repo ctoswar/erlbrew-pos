@@ -1968,12 +1968,33 @@ html[data-app-scale="1.4"]   { zoom: 1.4; }
   }
 
   .cart-bottomsheet {
-    position: fixed; bottom: 0; left: 0; right: 0; max-height: 82dvh;
+    /* bottom offset is lifted by the on-screen keyboard (see POSScreen visualViewport effect) */
+    position: fixed; bottom: var(--pos-sheet-bottom, 0px); left: 0; right: 0;
+    /* vh fallback first — browsers without dvh drop only the dvh line */
+    max-height: 82vh;
+    max-height: min(82dvh, calc(100dvh - var(--pos-sheet-bottom, 0px) - 1.5rem));
     background: rgb(var(--color-sidebar)); border-top: 1.5px solid rgb(var(--color-accent));
     border-radius: 20px 20px 0 0; z-index: 999; display: flex;
-    flex-direction: column; animation: slideUp 0.35s var(--ease-spring);
+    flex-direction: column; overflow: hidden; animation: slideUp 0.35s var(--ease-spring);
     box-shadow: 0 -8px 40px rgba(0, 0, 0, 0.8);
   }
+
+  /* Short viewports (SE-class phones): let the sheet use the full dynamic viewport so the
+     pinned footer can never be pushed below the visible screen */
+  @media (max-height: 740px) {
+    .cart-bottomsheet { max-height: 100vh; max-height: calc(100dvh - var(--pos-sheet-bottom, 0px) - 1.5rem); }
+  }
+
+  /* Sheet body: only the item list scrolls; header above and footer below stay pinned */
+  .cart-bottomsheet-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .cart-bottomsheet-body > .pos-cart-panel { flex: 1 1 auto; min-height: 0; height: auto; }
+  .cart-bottomsheet .pos-cart-items { min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  /* Header compresses (and scrolls) only when space is tight, so it can never push the footer off-screen.
+     Skipped while the keyboard is up — the sheet header then keeps the NAME field fully visible. */
+  html:not(.pos-sheet-keyboard) .cart-bottomsheet .pos-cart-header { flex-shrink: 1; min-height: 0; overflow-y: auto; }
+  .cart-bottomsheet .pos-cart-footer { flex-shrink: 0; padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); }
+  /* "Clear All" already lives in the sheet header — hide the duplicate next to the Order title */
+  .cart-bottomsheet .pos-cart-clear { display: none; }
 
   .login-sidebar { display: none !important; }
 }

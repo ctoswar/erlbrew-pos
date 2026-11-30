@@ -1,11 +1,35 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import {
+  AlertTriangle,
+  Calculator,
+  ChevronRight,
+  ClipboardList,
+  Coffee,
+  PackageSearch,
+  Printer,
+  RefreshCw,
+  TrendingUp,
+} from "lucide-react";
 import { Order, CartItem, DiscountType } from "../types";
 import { buildDailySummary, formatCurrency, formatTime, toLocalDateStr } from "../utils";
-import { apiAdminGet, apiAdminPost, apiGet, resetCogs, resetInventoryCosts } from "../utils/api";
+import { apiAdminGet, apiAdminPost, apiGet } from "../utils/api";
 import { ReceiptPreview } from "./ReceiptPreview";
 import { parseSplitPayment } from "../utils/receiptUtils";
 import { AnimatedDatePicker } from "./AnimatedDatePicker";
 import { useLocation } from "../contexts/LocationContext";
+import { HourlySalesChart, type HourlyPoint } from "./admin/HourlySalesChart";
+import type { AdminTab } from "./admin/nav";
+import {
+  Drawer,
+  EmptyState,
+  KpiCard,
+  PeriodPills,
+  Skeleton,
+  Stagger,
+  StaggerItem,
+  StatChip,
+} from "./admin/ui";
 
 interface CogsData {
   cogs: number;
@@ -19,20 +43,45 @@ interface Props {
   orders: Order[];
   staffName: string;
   onRepeatOrder?: (items: CartItem[]) => void;
+  /** Lets the dashboard deep-link into other admin pages (e.g. COGS). */
+  onNavigate?: (tab: AdminTab) => void;
 }
 
-export const Dashboard: React.FC<Props> = ({ orders, staffName, onRepeatOrder }) => {
+type DateRange = 'today' | 'this_week' | 'last_week' | 'this_month' | 'last_2_weeks' | 'custom';
+
+const PERIOD_OPTIONS: readonly { label: string; value: DateRange }[] = [
+  { label: "Today", value: "today" },
+  { label: "This Week", value: "this_week" },
+  { label: "Last Week", value: "last_week" },
+  { label: "This Month", value: "this_month" },
+  { label: "Last 2 Weeks", value: "last_2_weeks" },
+  { label: "Custom", value: "custom" },
+];
+
+export const Dashboard: React.FC<Props> = ({ orders, staffName, onRepeatOrder, onNavigate }) => {
   const { currentLocationId } = useLocation();
+  const reduceMotion = useReducedMotion();
+
   const [cogsData, setCogsData] = useState<CogsData | null>(null);
+  const [cogsLoading, setCogsLoading] = useState(true);
   const [reprintOrder, setReprintOrder] = useState<Order | null>(null);
   const [_syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'ok' | 'error'>('idle');
-  const [dateRange, setDateRange] = useState<'today' | 'this_week' | 'last_week' | 'this_month' | 'last_2_weeks' | 'custom'>('today');
+  const [dateRange, setDateRange] = useState<DateRange>('today');
   const [startDate, setStartDate] = useState(() => toLocalDateStr());
   const [endDate, setEndDate] = useState(() => toLocalDateStr());
-  const [resetMsg, setResetMsg] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
   const [yesterdayOrders, setYesterdayOrders] = useState<Order[]>([]);
-  const [hourlyData, setHourlyData] = useState<{ hour: number; revenue: number; count: number }[]>([]);
+  const [hourlyData, setHourlyData] = useState<HourlyPoint[]>([]);
+  const [yesterdayHourly, setYesterdayHourly] = useState<HourlyPoint[]>([]);
   const [lowStockItems, setLowStockItems] = useState<{ name: string; stock: number; threshold: number }[]>([]);
+  const [inventoryTotal, setInventoryTotal] = useState(0);
+  const [lowStockOpen, setLowStockOpen] = useState(false);
+  const [cogsHelpOpen, setCogsHelpOpen] = useState(false);
+
+  // Bumped only when the operator changes the period — this is what drives
+  // the cross-fade and replays the entrance motion. Background syncs never
+  // touch it, so refreshed data never re-animates.
+  const [revision, setRevision] = useState(0);
+  const periodRef = useRef(dateRange);
 
   const fmt = (d: Date) => toLocalDateStr(d);
 
@@ -53,38 +102,16 @@ export const Dashboard: React.FC<Props> = ({ orders, staffName, onRepeatOrder })
   const fetchCogs = () => {
     const { start, end } = getDateRange();
     const locationQuery = currentLocationId == null ? "" : `&location_id=${currentLocationId}`;
+    setCogsLoading(true);
     apiAdminGet<CogsData>(`/orders/cogs?start=${start}&end=${end}${locationQuery}`)
-      .then(setCogsData)
-      .catch((err) => console.error("Failed to fetch COGS data:", err));
-  };
-
-  const handleResetCOGSRange = async () => {
-    if (!confirm(`Reset COGS data for ${startDate} to ${endDate}?`)) return;
-    try {
-      const result = await resetCogs(startDate, endDate);
-      setResetMsg({ text: result.message, type: 'success' });
-      fetchCogs();
-    } catch (e: any) { setResetMsg({ text: e.message || 'Reset failed', type: 'error' }); }
-    setTimeout(() => setResetMsg(null), 3000);
-  };
-
-  const handleResetCOGSAll = async () => {
-    if (!confirm('Reset ALL COGS data?')) return;
-    try {
-      const result = await resetCogs(undefined, undefined, true);
-      setResetMsg({ text: result.message, type: 'success' });
-      fetchCogs();
-    } catch (e: any) { setResetMsg({ text: e.message || 'Reset failed', type: 'error' }); }
-    setTimeout(() => setResetMsg(null), 3000);
-  };
-
-  const handleResetInventoryCosts = async () => {
-    if (!confirm('Reset ALL inventory costs to 0?')) return;
-    try {
-      const result = await resetInventoryCosts();
-      setResetMsg({ text: result.message, type: 'success' });
-    } catch (e: any) { setResetMsg({ text: e.message || 'Reset failed', type: 'error' }); }
-    setTimeout(() => setResetMsg(null), 3000);
+      .then((data) => {
+        setCogsData(data);
+        setCogsLoading(false);
+      })
+      .catch((err) => {
+        console.error("Failed to fetch COGS data:", err);
+        setCogsLoading(false);
+      });
   };
 
   useEffect(() => { fetchCogs(); }, [dateRange, startDate, endDate, currentLocationId]);
@@ -94,6 +121,14 @@ export const Dashboard: React.FC<Props> = ({ orders, staffName, onRepeatOrder })
       const { start, end } = getDateRange();
       setStartDate(start);
       setEndDate(end);
+    }
+  }, [dateRange]);
+
+  // Replay the entrance motion when the operator switches period.
+  useEffect(() => {
+    if (periodRef.current !== dateRange) {
+      periodRef.current = dateRange;
+      setRevision((r) => r + 1);
     }
   }, [dateRange]);
 
@@ -121,7 +156,7 @@ export const Dashboard: React.FC<Props> = ({ orders, staffName, onRepeatOrder })
         const transformed = data.map((o) => ({
           id: String(o.id ?? ''),
           items: Array.isArray(o.items) ? o.items.map((it: any) => ({
-            item: { id: String(it.menu_item_id || ''), name: it.menu_item_name || it.name || 'Unknown', category: it.category || '', price: Number(it.price) || 0, badge: it.badge || '', description: '', emoji: it.emoji || '☕' },
+            item: { id: String(it.menu_item_id || ''), name: String(it.menu_item_name || it.name || 'Unknown'), category: it.category || '', price: Number(it.price) || 0, badge: it.badge || '', description: '', emoji: it.emoji || '☕' },
             qty: it.qty || 1, notes: it.notes || '',
             modifiers: (it.modifiers || []).map((m: any) => ({ name: m.name || '', price: Number(m.price) || 0 })),
           })) : [],
@@ -143,7 +178,7 @@ export const Dashboard: React.FC<Props> = ({ orders, staffName, onRepeatOrder })
             if (!o.discount_json) return undefined;
             try {
               const parsed = JSON.parse(String(o.discount_json));
-              if (parsed && typeof parsed === 'object' && parsed.label) {
+              if (parsed && typeof parsed === "object" && parsed.label) {
                 return { type: parsed.type as DiscountType, label: String(parsed.label), value: Number(parsed.value) || 0, amount: Number(parsed.amount) || 0 };
               }
             } catch {}
@@ -154,19 +189,25 @@ export const Dashboard: React.FC<Props> = ({ orders, staffName, onRepeatOrder })
       }).catch(() => {});
   }, [currentLocationId]);
 
-  // Hourly revenue
+  // Hourly revenue (today + the faint yesterday comparison)
   useEffect(() => {
     const now = new Date();
     const isToday = startDate === fmt(now) && endDate === fmt(now);
-    if (!isToday) { setHourlyData([]); return; }
-    const hours = Array.from({ length: 17 }, (_, i) => ({ hour: i + 6, revenue: 0, count: 0 }));
-    orders.filter((o) => o.status === 'completed').forEach((o) => {
-      const h = o.createdAt.getHours();
-      const slot = hours.find((s) => s.hour === h);
-      if (slot) { slot.revenue += Number(o.total); slot.count += 1; }
-    });
-    setHourlyData(hours);
-  }, [orders, startDate, endDate]);
+    if (!isToday) { setHourlyData([]); setYesterdayHourly([]); return; }
+
+    const build = (source: Order[]): HourlyPoint[] => {
+      const hours = Array.from({ length: 17 }, (_, i) => ({ hour: i + 6, revenue: 0, count: 0 }));
+      source.filter((o) => o.status === 'completed').forEach((o) => {
+        const h = o.createdAt.getHours();
+        const slot = hours.find((s) => s.hour === h);
+        if (slot) { slot.revenue += Number(o.total); slot.count += 1; }
+      });
+      return hours;
+    };
+
+    setHourlyData(build(orders));
+    setYesterdayHourly(build(yesterdayOrders));
+  }, [orders, yesterdayOrders, startDate, endDate]);
 
   // Low inventory
   useEffect(() => {
@@ -175,6 +216,7 @@ export const Dashboard: React.FC<Props> = ({ orders, staffName, onRepeatOrder })
       .then((data) => {
         const low = data.filter((item: any) => item.stock <= item.low_stock_threshold && item.low_stock_threshold > 0);
         setLowStockItems(low.map((item: any) => ({ name: item.name, stock: item.stock, threshold: item.low_stock_threshold })));
+        setInventoryTotal(data.length);
       }).catch(() => {});
   }, [currentLocationId]);
 
@@ -184,246 +226,482 @@ export const Dashboard: React.FC<Props> = ({ orders, staffName, onRepeatOrder })
   });
 
   const summary = buildDailySummary(filteredOrders, cogsData ?? undefined);
-  const yesterdaySummary = yesterdayOrders.length > 0 ? buildDailySummary(yesterdayOrders) : null;
+  const isTodayPeriod = dateRange === 'today';
+
+  /**
+   * Comparison window for the hero deltas.
+   *
+   * - "Today" compares against yesterday (the label the spec asks for).
+   * - Every other period compares against the immediately preceding window of
+   *   the same length, so a week is never compared against a single day.
+   */
+  const comparison = useMemo(() => {
+    if (isTodayPeriod) {
+      return yesterdayOrders.length > 0
+        ? { orders: yesterdayOrders, caption: 'vs yesterday' }
+        : null;
+    }
+
+    const start = new Date(`${startDate}T00:00:00`);
+    const end = new Date(`${endDate}T00:00:00`);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return null;
+
+    const days = Math.max(1, Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1);
+    const prevEnd = new Date(start);
+    prevEnd.setDate(prevEnd.getDate() - 1);
+    const prevStart = new Date(prevEnd);
+    prevStart.setDate(prevStart.getDate() - (days - 1));
+
+    const ps = fmt(prevStart);
+    const pe = fmt(prevEnd);
+    const previous = orders.filter((o) => {
+      const d = toLocalDateStr(o.createdAt);
+      return d >= ps && d <= pe;
+    });
+
+    return previous.length > 0 ? { orders: previous, caption: 'vs previous period' } : null;
+  }, [isTodayPeriod, startDate, endDate, orders, yesterdayOrders]);
+
+  const comparisonSummary = comparison ? buildDailySummary(comparison.orders) : null;
   const recentOrders = [...filteredOrders].slice(0, 8);
 
-  const revenueDelta = yesterdaySummary ? summary.totalRevenue - yesterdaySummary.totalRevenue : 0;
-  const ordersDelta = yesterdaySummary ? summary.totalOrders - yesterdaySummary.totalOrders : 0;
-  const avgDelta = yesterdaySummary && yesterdaySummary.avgOrderValue > 0 ? ((summary.avgOrderValue - yesterdaySummary.avgOrderValue) / yesterdaySummary.avgOrderValue) * 100 : 0;
+  const revenueDelta = comparisonSummary ? summary.totalRevenue - comparisonSummary.totalRevenue : 0;
+  const ordersDelta = comparisonSummary ? summary.totalOrders - comparisonSummary.totalOrders : 0;
+  const avgDelta = comparisonSummary && comparisonSummary.avgOrderValue > 0 ? ((summary.avgOrderValue - comparisonSummary.avgOrderValue) / comparisonSummary.avgOrderValue) * 100 : 0;
 
-  const marginColor = (summary.profitMargin ?? 0) >= 30 ? "text-erl-success" : (summary.profitMargin ?? 0) >= 15 ? "text-erl-accent" : "text-erl-danger";
+  const hasRevenue = summary.totalOrders > 0;
+  const cogsMissing = hasRevenue && (cogsData?.cogs ?? 0) === 0;
+
+  const periodLabel = useMemo(
+    () => (dateRange === 'today' ? 'Today' : dateRange === 'this_week' ? 'This week' : dateRange === 'last_week' ? 'Last week' : dateRange === 'this_month' ? 'This month' : dateRange === 'last_2_weeks' ? 'Last 2 weeks' : `${startDate} → ${endDate}`),
+    [dateRange, startDate, endDate],
+  );
+
+  const revenueDeltaPct = comparisonSummary && comparisonSummary.totalRevenue > 0
+    ? (revenueDelta / comparisonSummary.totalRevenue) * 100
+    : null;
+
+  const maxCategoryRevenue = Math.max(...summary.byCategory.map((c) => c.revenue), 1);
+  const maxTopItemQty = Math.max(...summary.topItems.map((i) => i.qty), 1);
+
+  const revenueDeltaProp = comparisonSummary && comparison
+    ? {
+        value: revenueDelta,
+        display: revenueDeltaPct !== null
+          ? `${revenueDeltaPct >= 0 ? "+" : "−"}${Math.abs(revenueDeltaPct).toFixed(1)}%`
+          : `+${formatCurrency(revenueDelta)}`,
+        caption: `${formatCurrency(Math.abs(revenueDelta))} ${comparison.caption}`,
+      }
+    : null;
 
   return (
     <div className="dashboard-screen scroll-area flex-1 p-3 sm:p-5 flex flex-col gap-3.5 overflow-y-auto min-h-0">
       {/* Page header */}
       <div className="dashboard-hero flex items-baseline justify-between flex-wrap gap-1.5">
         <div>
-          <div className="font-display text-lg font-bold text-erl-text-primary">Daily Dashboard</div>
-           <div className="text-[9px] text-erl-text-muted mt-px">{startDate} → {endDate}</div>
+          <h1 className="font-display text-lg font-bold text-erl-text-primary m-0">Daily Dashboard</h1>
+          <p className="text-[12px] text-erl-text-secondary mt-px m-0">{startDate} → {endDate}</p>
         </div>
-        <div className="text-[9px] text-erl-text-muted">Viewing as <strong className="text-erl-accent">{staffName}</strong></div>
+        <div className="text-[12px] text-erl-text-secondary">Viewing as <strong className="text-erl-accent">{staffName}</strong></div>
       </div>
 
-      {/* Date Range Selector */}
-      <div className="dashboard-period card-glass py-3 px-3.5 rounded-xl">
-        <div className="flex items-center justify-between gap-2.5 flex-wrap">
-          <div className="text-[8px] text-erl-text-muted tracking-[1.5px] uppercase font-bold">Period</div>
-          <div className="flex gap-1 flex-wrap">
-            {([["Today","today"],["This Week","this_week"],["Last Week","last_week"],["This Month","this_month"],["Last 2 Weeks","last_2_weeks"],["Custom","custom"]] as const).map(([label, value]) => (
-              <button key={value} onClick={() => setDateRange(value)}
-                className={`py-1 px-2 text-[8px] rounded-md border transition-all duration-150 ${
-                  dateRange === value ? "border-erl-accent bg-erl-accent/8 text-erl-accent font-bold shadow-[0_0_12px_rgba(196,149,106,0.08)]" : "border-erl-border-subtle bg-transparent text-erl-text-muted hover:border-erl-border-medium hover:text-erl-text-secondary"
-                }`}
-              >{label}</button>
-            ))}
-          </div>
-          {dateRange === 'custom' && (
-            <div className="flex items-center gap-1.5">
-              <AnimatedDatePicker value={startDate} onChange={(v) => { setStartDate(v); setDateRange('custom'); }} className="min-w-[130px]" />
-              <span className="text-erl-text-muted text-[9px]">to</span>
-              <AnimatedDatePicker value={endDate} onChange={(v) => { setEndDate(v); setDateRange('custom'); }} className="min-w-[130px]" />
-              <button onClick={fetchCogs} className="py-[3px] px-2 text-[8px] rounded border border-erl-accent bg-erl-accent text-erl-base cursor-pointer font-bold">Apply</button>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Low Inventory Alert */}
-      {lowStockItems.length > 0 && (
-        <div className="dashboard-alert card-glass py-2.5 px-3.5 rounded-xl border border-erl-danger">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <span className="text-erl-danger text-[10px]">⚠</span>
-            <span className="text-[9px] text-erl-text-primary font-bold tracking-wide uppercase">Low Inventory ({lowStockItems.length})</span>
-            <span className="text-[8px] text-erl-text-muted">
-              {lowStockItems.slice(0, 5).map((i) => `${i.name} (${i.stock}/${i.threshold})`).join(', ')}
-              {lowStockItems.length > 5 ? ` +${lowStockItems.length - 5} more` : ''}
-            </span>
-          </div>
-        </div>
-      )}
-
-      {/* Reset Options */}
-      <div className="dashboard-reset card-glass py-3 px-3.5 rounded-xl">
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div className="text-[9px] text-erl-text-muted tracking-[1.5px] uppercase font-bold">Reset Data</div>
-          <div className="flex gap-2 flex-wrap">
-            <button onClick={handleResetCOGSRange} className="btn-danger text-[9px] py-1.5 px-3 rounded-md">Reset COGS (Selected)</button>
-            <button onClick={handleResetCOGSAll} className="btn-danger text-[9px] py-1.5 px-3 rounded-md">Reset COGS (All)</button>
-            <button onClick={handleResetInventoryCosts} className="btn-danger text-[9px] py-1.5 px-3 rounded-md">Reset Inventory Costs</button>
-          </div>
-          {resetMsg && <div className={`text-[9px] font-semibold tracking-wide ${resetMsg.type === 'success' ? 'text-erl-success' : 'text-erl-danger'}`}>{resetMsg.text}</div>}
-        </div>
-      </div>
-
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-        {[
-          { label: "Total Revenue", value: formatCurrency(summary.totalRevenue), sub: dateRange === 'today' ? "Today" : "Period", delta: revenueDelta, fmt: (d: number) => formatCurrency(Math.abs(d)) },
-          { label: "Orders", value: String(summary.totalOrders), sub: dateRange === 'today' ? "Today" : "In period", delta: ordersDelta, fmt: (d: number) => String(Math.abs(Math.round(d))) },
-          { label: "Avg. Order", value: formatCurrency(summary.avgOrderValue), sub: "Per ticket", delta: avgDelta, fmt: (d: number) => `${Math.abs(d).toFixed(1)}%` },
-          { label: "Active", value: String(filteredOrders.filter(o => o.status === "preparing" || o.status === "ready").length), sub: "In kitchen", delta: 0, fmt: () => '' },
-        ].map(({ label, value, sub, delta, fmt }) => {
-          const isPositive = delta >= 0;
-          const showDelta = label !== "Active" && yesterdaySummary;
-          return (
-            <div key={label} className="dashboard-kpi stat-card py-4 px-3.5 rounded-[14px] relative">
-              <div className="text-[9px] text-erl-text-muted tracking-[1.5px] uppercase font-bold mb-1.5">{label}</div>
-              <div className="font-display text-2xl font-bold text-erl-accent mb-0.5">{value}</div>
-              <div className="text-[9px] text-erl-text-disabled tracking-wide flex items-center gap-1">
-                {sub}
-                {showDelta && delta !== 0 && (
-                  <span className={`text-[7px] font-bold py-px px-1 rounded ${isPositive ? 'text-erl-success bg-erl-success/10' : 'text-erl-danger bg-erl-danger/10'}`}>
-                    {isPositive ? '↑' : '↓'} {fmt(delta)}
-                  </span>
-                )}
-                {showDelta && delta === 0 && <span className="text-[7px] text-erl-text-disabled font-medium">— vs yesterday</span>}
+      {/* Period selector + alert chips */}
+      <div className="admin-panel admin-period-bar">
+        <div className="admin-meta-row">
+          <span className="admin-kicker">Period</span>
+          <div className="flex gap-2 flex-wrap items-center">
+            <PeriodPills
+              options={PERIOD_OPTIONS}
+              value={dateRange}
+              onChange={(value) => setDateRange(value)}
+              layoutId="admin-period-pill"
+              label="Dashboard period"
+            />
+            {dateRange === 'custom' && (
+              <div className="flex items-center gap-1.5">
+                <AnimatedDatePicker value={startDate} onChange={(v) => { setStartDate(v); setDateRange('custom'); }} className="min-w-[130px]" />
+                <span className="text-erl-text-secondary text-[12px]">to</span>
+                <AnimatedDatePicker value={endDate} onChange={(v) => { setEndDate(v); setDateRange('custom'); }} className="min-w-[130px]" />
+                <button
+                  onClick={() => {
+                    setRevision((r) => r + 1);
+                    fetchCogs();
+                  }}
+                  className="admin-btn admin-btn--primary"
+                >
+                  Apply
+                </button>
               </div>
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-        {[
-          { label: "COGS", value: formatCurrency(summary.totalCOGS ?? 0), sub: "Cost of Goods", color: "text-erl-text-secondary" },
-          { label: "Profit", value: formatCurrency(summary.grossProfit ?? 0), sub: "Revenue − COGS", color: (summary.grossProfit ?? 0) >= 0 ? "text-erl-success" : "text-erl-danger" },
-          { label: "Margin", value: `${(summary.profitMargin ?? 0).toFixed(1)}%`, sub: "Profit ÷ Revenue", color: marginColor },
-        ].map(({ label, value, sub, color }) => (
-          <div key={label} className="dashboard-secondary-kpi stat-card py-3 px-3 rounded-[10px]">
-            <div className="text-[8px] text-erl-text-muted tracking-[1.5px] uppercase mb-1">{label}</div>
-            <div className={`font-display text-xl font-bold ${color} mb-px`}>{value}</div>
-            <div className="text-[8px] text-erl-text-disabled tracking-wide">{sub}</div>
-          </div>
-        ))}
-      </div>
-
-      {/* Hourly Sales Chart */}
-      {hourlyData.length > 0 && (() => {
-        const maxRev = Math.max(...hourlyData.map(h => h.revenue), 1);
-        return (
-          <div className="dashboard-chart card-glass py-3 px-3.5 rounded-xl">
-            <div className="text-[8px] text-erl-text-muted tracking-[1.5px] uppercase font-bold mb-2.5">Hourly Sales</div>
-            <div className="flex items-end gap-[3px] h-[70px]">
-              {hourlyData.map((h) => (
-                <div key={h.hour} className="flex-1 flex flex-col items-center gap-0.5">
-                  <div title={`${h.hour > 12 ? (h.hour - 12) + 'PM' : h.hour + 'AM'}: ${formatCurrency(h.revenue)} (${h.count} orders)`}
-                    className="w-full max-w-6 rounded-t transition-[height] duration-300"
-                    style={{ height: Math.max(2, (h.revenue / maxRev) * 60), background: h.revenue > 0 ? "rgb(196,149,106)" : "rgb(42,26,16)", opacity: h.revenue > 0 ? 1 : 0.3 }}
-                  />
-                  <span className="text-[6px] text-erl-text-disabled leading-none">{h.hour > 12 ? h.hour - 12 : h.hour}{h.hour >= 12 ? 'p' : 'a'}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        );
-      })()}
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
-        {/* Top Items */}
-        <div className="dashboard-panel stat-card py-3 px-3 rounded-[10px]">
-          <div className="text-[8px] text-erl-text-muted tracking-[1.5px] uppercase mb-2.5">Top Items</div>
-          {summary.topItems.length === 0 ? (
-            <div className="text-[10px] text-erl-text-disabled text-center py-3">No data yet</div>
-          ) : summary.topItems.map((item, i) => (
-            <div key={item.name} className="flex items-center gap-1.5 mb-1.5">
-              <div className="text-[8px] text-erl-accent-muted min-w-3">#{i + 1}</div>
-              <div className="flex-1 text-[10px] text-erl-text-primary truncate">{item.name}</div>
-              <div className="text-[10px] text-erl-accent font-semibold min-w-5 text-right tabular-nums">{item.qty}</div>
-              <div className="w-[50px] h-[3px] bg-erl-border-subtle rounded-sm overflow-hidden">
-                <div className="h-full bg-erl-accent rounded-sm" style={{ width: `${Math.round((item.qty / (summary.topItems[0]?.qty || 1)) * 100)}%` }} />
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* By Category */}
-        <div className="dashboard-panel stat-card py-3 px-3 rounded-[10px]">
-          <div className="text-[8px] text-erl-text-muted tracking-[1.5px] uppercase mb-2.5">Revenue by Category</div>
-          {summary.byCategory.length === 0 ? (
-            <div className="text-[10px] text-erl-text-disabled text-center py-3">No data yet</div>
-          ) : summary.byCategory.map((cat) => {
-            const maxRev = Math.max(...summary.byCategory.map(c => c.revenue));
-            return (
-              <div key={cat.category} className="mb-2">
-                <div className="flex justify-between mb-[3px]">
-                  <span className="text-[9px] text-erl-text-secondary">{cat.category}</span>
-                  <span className="text-[9px] text-erl-accent font-semibold tabular-nums">{formatCurrency(cat.revenue)}</span>
-                </div>
-                <div className="w-full h-[3px] bg-erl-border-subtle rounded-sm overflow-hidden">
-                  <div className="h-full bg-erl-accent rounded-sm" style={{ width: `${Math.round((cat.revenue / maxRev) * 100)}%` }} />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Payment Methods */}
-      {summary.byPayMethod.length > 0 && (
-        <div className="dashboard-panel dashboard-payments stat-card py-3 px-3 rounded-[10px]">
-          <div className="text-[8px] text-erl-text-muted tracking-[1.5px] uppercase mb-2.5">Payment Methods</div>
-          <div className="flex flex-wrap gap-2">
-            {summary.byPayMethod.map((pm) => (
-              <div key={pm.method} className="flex-1 bg-erl-base rounded-lg py-2.5 text-center">
-                <div className="text-base mb-0.5">{pm.method === "cash" ? "💵" : pm.method === "card" ? "💳" : "📱"}</div>
-                <div className="text-[8px] text-erl-text-muted tracking-wide uppercase mb-0.5">{pm.method}</div>
-                <div className="text-[13px] text-erl-accent font-semibold tabular-nums">{formatCurrency(pm.total)}</div>
-                <div className="text-[8px] text-erl-text-disabled">{pm.count} orders</div>
-              </div>
-            ))}
+            )}
           </div>
         </div>
-      )}
 
-      {/* Recent Orders */}
-      <div className="dashboard-panel dashboard-orders stat-card py-3 px-3 rounded-[10px]">
-        <div className="text-[8px] text-erl-text-muted tracking-[1.5px] uppercase mb-2">Recent Orders</div>
-        {recentOrders.length === 0 ? (
-          <div className="text-[10px] text-erl-text-disabled text-center py-3">No orders yet</div>
-        ) : (
-          <div className="overflow-x-auto -mx-3 px-3">
-          <table className="w-full border-collapse text-[10px] min-w-[640px]">
-            <thead>
-              <tr>
-                {["Order", "Time", "Staff", "Type", "Items", "Total", "Ref", "Status", "", ""].map((h, i) => (
-                  <th key={i} className="text-left text-[7px] text-erl-text-disabled tracking-[1.5px] uppercase pb-1.5 pr-1.5 font-normal">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {recentOrders.map((o) => (
-                <tr key={o.id} className="border-t border-erl-border-subtle">
-                  <td className="py-1 pr-1.5 text-erl-text-primary font-semibold text-[9px]">{o.id.slice(0, 8)}</td>
-                  <td className="py-1 pr-1.5 text-erl-text-muted text-[9px]">{formatTime(o.createdAt)}</td>
-                  <td className="py-1 pr-1.5 text-erl-text-muted text-[9px]">{o.staff?.name?.split(" ")[0] ?? '—'}</td>
-                  <td className="py-1 pr-1.5 text-erl-text-muted text-[9px]">{o.type === "dine-in" ? (o.customerName || "Dine-in") : "Takeout"}</td>
-                  <td className="py-1 pr-1.5 text-erl-text-muted text-[9px] tabular-nums">{o.items.reduce((s, ci) => s + (ci?.qty ?? 0), 0)}</td>
-                  <td className="py-1 pr-1.5 text-erl-accent font-semibold tabular-nums text-[9px]">{formatCurrency(o.total)}</td>
-                  <td className="py-1 pr-1.5 text-erl-text-muted text-[8px]">
-                    {(() => {
-                      const split = parseSplitPayment(o);
-                      const ref = split ? split.reference : (o.payMethod === 'ewallet' ? o.referenceNumber : undefined);
-                      return ref ? <span className="text-erl-accent font-medium">{ref}</span> : '—';
-                    })()}
-                  </td>
-                  <td className="py-1 pr-0">
-                    <span className={`pill text-[7px] py-0.5 px-1.5 ${o.status === "completed" ? "pill-success" : o.status === "ready" ? "pill-gold" : "pill-muted"}`}>{o.status}</span>
-                  </td>
-                  <td className="py-1 pr-0">
-                    <button onClick={() => setReprintOrder(o)} className="bg-transparent border border-erl-border-default rounded text-erl-text-muted text-[7px] py-0.5 px-1.5 cursor-pointer tracking-wide uppercase min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0">🖨</button>
-                  </td>
-                  <td className="py-1 pr-0">
-                    {onRepeatOrder && (
-                      <button onClick={() => onRepeatOrder(o.items)} className="bg-transparent border border-erl-border-default rounded text-erl-accent text-[7px] py-0.5 px-1.5 cursor-pointer tracking-wide uppercase min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0" title="Repeat order">🔁</button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        {(lowStockItems.length > 0 || cogsMissing) && (
+          <div className="flex gap-2 flex-wrap mt-3 pt-3 border-t border-erl-border-subtle">
+            {lowStockItems.length > 0 && (
+              <StatChip
+                tone="danger"
+                icon={<AlertTriangle size={13} strokeWidth={2} />}
+                onClick={() => setLowStockOpen(true)}
+                trailing={<ChevronRight size={13} strokeWidth={2} />}
+                title="Open the low stock list"
+              >
+                {lowStockItems.length} low stock
+              </StatChip>
+            )}
+            {cogsMissing && (
+              <StatChip
+                tone="accent"
+                icon={<Calculator size={13} strokeWidth={2} />}
+                onClick={() => setCogsHelpOpen(true)}
+                trailing={<ChevronRight size={13} strokeWidth={2} />}
+                title="COGS has not been configured"
+              >
+                COGS not set up
+              </StatChip>
+            )}
           </div>
         )}
       </div>
+
+      {/* Bento content — cross-faded when the period changes */}
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={revision}
+          className="admin-stack"
+          initial={reduceMotion ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={reduceMotion ? undefined : { opacity: 0 }}
+          transition={{ duration: reduceMotion ? 0 : 0.18, ease: [0.16, 1, 0.3, 1] }}
+        >
+          {/* ── Hero row ─────────────────────────────────────────────── */}
+          <Stagger className="admin-hero-row">
+            <StaggerItem className="admin-hero-cell admin-hero-cell--hero">
+              <KpiCard
+                variant="hero"
+                label="Total Revenue"
+                value={summary.totalRevenue}
+                format={formatCurrency}
+                subLabel={periodLabel}
+                delta={revenueDeltaProp}
+                animateKey={revision}
+                icon={<TrendingUp size={15} strokeWidth={1.75} />}
+              />
+            </StaggerItem>
+            <StaggerItem className="admin-hero-cell admin-hero-cell--compact">
+              <KpiCard
+                label="Orders"
+                value={summary.totalOrders}
+                format={(n) => Math.round(n).toLocaleString("en-PH")}
+                subLabel={isTodayPeriod ? "Today" : "In period"}
+                delta={comparisonSummary && comparison ? { value: ordersDelta, display: `${ordersDelta >= 0 ? "+" : "−"}${Math.abs(Math.round(ordersDelta))}`, caption: comparison.caption } : null}
+                animateKey={revision}
+              />
+            </StaggerItem>
+            <StaggerItem className="admin-hero-cell admin-hero-cell--compact">
+              <KpiCard
+                label="Avg Order"
+                value={summary.avgOrderValue}
+                format={formatCurrency}
+                subLabel="Per ticket"
+                delta={comparisonSummary && comparison ? { value: avgDelta, display: `${avgDelta >= 0 ? "+" : "−"}${Math.abs(avgDelta).toFixed(1)}%`, caption: comparison.caption } : null}
+                animateKey={revision}
+              />
+            </StaggerItem>
+            <StaggerItem className="admin-hero-cell admin-hero-cell--compact">
+              <KpiCard
+                label="Active"
+                value={filteredOrders.filter((o) => o.status === "preparing" || o.status === "ready").length}
+                format={(n) => Math.round(n).toLocaleString("en-PH")}
+                subLabel="In kitchen"
+                tone="neutral"
+                animateKey={revision}
+              />
+            </StaggerItem>
+          </Stagger>
+
+          {/* ── Secondary financial row ──────────────────────────────── */}
+          <Stagger className="admin-secondary-row">
+            <StaggerItem>
+              <div className="admin-panel admin-panel--tight">
+                <span className="admin-kicker">COGS</span>
+                <div className="admin-secondary-value num">
+                  {cogsLoading ? <Skeleton className="w-24" /> : formatCurrency(summary.totalCOGS ?? 0)}
+                </div>
+                <span className="admin-secondary-sub">Cost of Goods</span>
+              </div>
+            </StaggerItem>
+            <StaggerItem>
+              <div className="admin-panel admin-panel--tight">
+                <span className="admin-kicker">Profit</span>
+                <div className={`admin-secondary-value num ${cogsMissing ? "text-erl-text-secondary" : (summary.grossProfit ?? 0) >= 0 ? "text-erl-success" : "text-erl-danger"}`}>
+                  {cogsLoading
+                    ? <Skeleton className="w-24" />
+                    : cogsMissing
+                      ? "Not available"
+                      : formatCurrency(summary.grossProfit ?? 0)}
+                </div>
+                <span className="admin-secondary-sub">
+                  {cogsMissing ? "Requires COGS setup" : "Revenue − COGS"}
+                </span>
+              </div>
+            </StaggerItem>
+            <StaggerItem>
+              <div className="admin-panel admin-panel--tight">
+                <span className="admin-kicker">Margin</span>
+                <div className={`admin-secondary-value num ${cogsMissing ? "text-erl-text-secondary" : (summary.profitMargin ?? 0) >= 0 ? "text-erl-success" : "text-erl-danger"}`}>
+                  {cogsLoading
+                    ? <Skeleton className="w-16" />
+                    : cogsMissing
+                      ? "Not available"
+                      : `${(summary.profitMargin ?? 0).toFixed(1)}%`}
+                </div>
+                <span className="admin-secondary-sub">
+                  {cogsMissing ? "Requires COGS setup" : "Profit ÷ Revenue"}
+                </span>
+              </div>
+            </StaggerItem>
+          </Stagger>
+
+          {/* ── Middle: chart + side stack ───────────────────────────── */}
+          <div className="admin-mid-row">
+            <StaggerItem className="h-full">
+              <section className="admin-panel h-full">
+                <div className="admin-panel-head">
+                  <div>
+                    <h2 className="admin-panel-title">Hourly Sales</h2>
+                    <p className="admin-subtitle">Revenue by hour of day</p>
+                  </div>
+                </div>
+
+                {!isTodayPeriod ? (
+                  <EmptyState
+                    icon={<Coffee size={22} strokeWidth={1.5} />}
+                    title="Hourly view is for today"
+                    description="Switch the period back to Today to see the hour-by-hour breakdown."
+                  />
+                ) : !hasRevenue ? (
+                  <EmptyState
+                    size="block"
+                    icon={<ClipboardList size={22} strokeWidth={1.5} />}
+                    title="No orders yet today"
+                    description="The hourly chart appears once the first order is completed. Nothing is being plotted right now."
+                  />
+                ) : (
+                  <HourlySalesChart
+                    data={hourlyData}
+                    compare={yesterdayHourly}
+                    animateKey={revision}
+                    label="Hourly revenue for today"
+                  />
+                )}
+              </section>
+            </StaggerItem>
+
+            <div className="admin-side-stack">
+              <StaggerItem>
+                <section className="admin-panel">
+                  <div className="admin-panel-head">
+                    <h2 className="admin-panel-title">Top Items</h2>
+                  </div>
+                  {summary.topItems.length === 0 ? (
+                    <EmptyState
+                      icon={<PackageSearch size={20} strokeWidth={1.5} />}
+                      title="Nothing sold yet"
+                      description="Completed orders in this period will appear here."
+                    />
+                  ) : (
+                    <ul className="m-0 p-0 list-none">
+                      {summary.topItems.map((item, i) => (
+                        <li key={item.name} className="mb-2 last:mb-0">
+                          <div className="flex justify-between items-baseline gap-2 mb-1">
+                            <span className="text-[14px] text-erl-text-primary truncate">
+                              <span className="text-erl-accent-muted num mr-1.5">#{i + 1}</span>
+                              {item.name}
+                            </span>
+                            <span className="text-[14px] text-erl-accent font-bold num shrink-0">{item.qty}</span>
+                          </div>
+                          <div className="admin-bar-track">
+                            <div className="admin-bar-fill" style={{ width: `${Math.round((item.qty / maxTopItemQty) * 100)}%` }} />
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              </StaggerItem>
+
+              <StaggerItem>
+                <section className="admin-panel">
+                  <div className="admin-panel-head">
+                    <h2 className="admin-panel-title">Revenue by Category</h2>
+                  </div>
+                  {summary.byCategory.length === 0 ? (
+                    <EmptyState
+                      icon={<PackageSearch size={20} strokeWidth={1.5} />}
+                      title="No category mix yet"
+                      description="Category revenue appears once items are sold in this period."
+                    />
+                  ) : (
+                    <ul className="m-0 p-0 list-none">
+                      {summary.byCategory.map((cat) => (
+                        <li key={cat.category} className="mb-2 last:mb-0">
+                          <div className="flex justify-between items-baseline gap-2 mb-1">
+                            <span className="text-[14px] text-erl-text-secondary truncate">{cat.category}</span>
+                            <span className="text-[14px] text-erl-accent font-bold num shrink-0">{formatCurrency(cat.revenue)}</span>
+                          </div>
+                          <div className="admin-bar-track">
+                            <div className="admin-bar-fill" style={{ width: `${Math.round((cat.revenue / maxCategoryRevenue) * 100)}%` }} />
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              </StaggerItem>
+
+              {summary.byPayMethod.length > 0 && (
+                <StaggerItem>
+                  <section className="admin-panel">
+                    <div className="admin-panel-head">
+                      <h2 className="admin-panel-title">Payment Methods</h2>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      {summary.byPayMethod.map((pm) => (
+                        <div key={pm.method} className="admin-pay-tile">
+                          <span className="admin-kicker">{pm.method}</span>
+                          <span className="admin-pay-value num">{formatCurrency(pm.total)}</span>
+                          <span className="admin-secondary-sub">{pm.count} orders</span>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                </StaggerItem>
+              )}
+            </div>
+          </div>
+
+          {/* ── Bottom: recent orders feed ───────────────────────────── */}
+          <StaggerItem>
+            <section className="admin-panel admin-panel--flush">
+              <div className="admin-panel-head px-4 pt-4">
+                <div>
+                  <h2 className="admin-panel-title">Recent Orders</h2>
+                  <p className="admin-subtitle">Live feed of the latest tickets</p>
+                </div>
+              </div>
+              {recentOrders.length === 0 ? (
+                <div className="px-4 pb-4">
+                  <EmptyState
+                    icon={<ClipboardList size={20} strokeWidth={1.5} />}
+                    title="No orders in this period"
+                    description="New tickets will appear here the moment they come in."
+                  />
+                </div>
+              ) : (
+                <div className="admin-table-wrap">
+                  <table className="admin-table">
+                    <thead>
+                      <tr>
+                        {["Order", "Time", "Staff", "Type", "Items", "Total", "Ref", "Status", "", ""].map((h, i) => (
+                          <th key={i} className={i >= 4 && i <= 5 ? "num" : ""}>{h}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {recentOrders.map((o) => (
+                        <tr key={o.id}>
+                          <td className="text-erl-text-primary font-semibold num">{o.id.slice(0, 8)}</td>
+                          <td>{formatTime(o.createdAt)}</td>
+                          <td>{o.staff?.name?.split(" ")[0] ?? '—'}</td>
+                          <td>{o.type === "dine-in" ? (o.customerName || "Dine-in") : "Takeout"}</td>
+                          <td className="num">{o.items.reduce((s, ci) => s + (ci?.qty ?? 0), 0)}</td>
+                          <td className="num text-erl-accent font-semibold">{formatCurrency(o.total)}</td>
+                          <td>
+                            {(() => {
+                              const split = parseSplitPayment(o);
+                              const ref = split ? split.reference : (o.payMethod === 'ewallet' ? o.referenceNumber : undefined);
+                              return ref ? <span className="text-erl-accent font-medium num">{ref}</span> : '—';
+                            })()}
+                          </td>
+                          <td>
+                            <span className={`pill text-[12px] py-0.5 px-1.5 ${o.status === "completed" ? "pill-success" : o.status === "ready" ? "pill-accent" : "pill-muted"}`}>{o.status}</span>
+                          </td>
+                          <td>
+                            <button onClick={() => setReprintOrder(o)} className="admin-icon-button" title="Reprint receipt" aria-label="Reprint receipt">
+                              <Printer size={14} strokeWidth={1.75} />
+                            </button>
+                          </td>
+                          <td>
+                            {onRepeatOrder && (
+                              <button onClick={() => onRepeatOrder(o.items)} className="admin-icon-button" title="Repeat order" aria-label="Repeat order">
+                                <RefreshCw size={14} strokeWidth={1.75} />
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          </StaggerItem>
+        </motion.div>
+      </AnimatePresence>
+
+      {/* Low inventory drawer */}
+      <Drawer
+        open={lowStockOpen}
+        onClose={() => setLowStockOpen(false)}
+        title="Low stock items"
+        description={`${lowStockItems.length} of ${inventoryTotal} inventory items are at or below their reorder point.`}
+      >
+        {lowStockItems.length === 0 ? (
+          <EmptyState
+            icon={<PackageSearch size={20} strokeWidth={1.5} />}
+            title="Nothing is low"
+            description="Every tracked inventory item is above its reorder point."
+          />
+        ) : (
+          <ul className="m-0 p-0 list-none">
+            {lowStockItems.map((item) => (
+              <li key={`${item.name}-${item.stock}-${item.threshold}`} className="admin-list-row">
+                <span className="admin-list-row-name">{item.name}</span>
+                <span className="num shrink-0 text-[13px]">
+                  <span className="text-erl-danger font-bold">{item.stock}</span>
+                  <span className="text-erl-text-secondary"> / {item.threshold}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Drawer>
+
+      {/* COGS setup drawer */}
+      <Drawer
+        open={cogsHelpOpen}
+        onClose={() => setCogsHelpOpen(false)}
+        title="COGS not set up"
+        description="Cost of goods is derived from your recipes and inventory costs. Without them, profit and margin cannot be calculated."
+        footer={
+          onNavigate ? (
+            <button
+              type="button"
+              onClick={() => { setCogsHelpOpen(false); onNavigate('cogs'); }}
+              className="admin-btn admin-btn--primary"
+            >
+              Open COGS page
+            </button>
+          ) : null
+        }
+      >
+        <ul className="m-0 p-0 list-none">
+          <li className="admin-list-row"><span className="admin-list-row-name">Set a purchase cost on every inventory item</span></li>
+          <li className="admin-list-row"><span className="admin-list-row-name">Map menu items to their recipe ingredients</span></li>
+          <li className="admin-list-row"><span className="admin-list-row-name">Recalculate COGS for the affected period</span></li>
+        </ul>
+      </Drawer>
 
       {/* Reprint receipt modal */}
       {reprintOrder && (

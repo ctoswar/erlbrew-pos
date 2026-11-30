@@ -1,10 +1,23 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { Calculator, ChevronRight } from "lucide-react";
 import { formatCurrency, toLocalDateStr } from "../utils";
 import { apiAdminGet, getSalesReport, getStaffReport, DailySalesReport, SalesReportSummary, StaffReport } from "../utils/api";
 import { InventoryItem, InventoryMovement } from "../types";
 import { useLocation } from "../contexts/LocationContext";
 import { AnimatedSelect } from "./AnimatedSelect";
 import { AnimatedDatePicker } from "./AnimatedDatePicker";
+import type { AdminTab } from "./admin/nav";
+import {
+  EmptyState,
+  ExportMenu,
+  KpiCard,
+  PeriodPills,
+  Skeleton,
+  Sparkline,
+  Stagger,
+  StaggerItem,
+} from "./admin/ui";
 import {
   LineChart,
   Line,
@@ -15,7 +28,7 @@ import {
   ResponsiveContainer,
   BarChart,
   Bar,
-  Legend,
+  ReferenceLine,
 } from "recharts";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -23,8 +36,38 @@ import ExcelJS from "exceljs";
 
 type DateRange = "today" | "this_week" | "this_month" | "last_month" | "last_2_weeks" | "custom" | "jan" | "feb" | "mar" | "apr" | "may" | "jun" | "jul" | "aug" | "sep" | "oct" | "nov" | "dec" | "year_to_date";
 
-export const AdminReports: React.FC = () => {
+interface Props {
+  /** Lets the report link to other admin pages (e.g. the COGS screen). */
+  onNavigate?: (tab: AdminTab) => void;
+}
+
+const PERIOD_OPTIONS: readonly { label: string; value: DateRange }[] = [
+  { label: "Today", value: "today" },
+  { label: "This Week", value: "this_week" },
+  { label: "Last 2 Weeks", value: "last_2_weeks" },
+  { label: "This Month", value: "this_month" },
+  { label: "Last Month", value: "last_month" },
+];
+
+const MONTH_OPTIONS: readonly { label: string; value: DateRange }[] = [
+  { label: "JAN", value: "jan" },
+  { label: "FEB", value: "feb" },
+  { label: "MAR", value: "mar" },
+  { label: "APR", value: "apr" },
+  { label: "MAY", value: "may" },
+  { label: "JUN", value: "jun" },
+  { label: "JUL", value: "jul" },
+  { label: "AUG", value: "aug" },
+  { label: "SEP", value: "sep" },
+  { label: "OCT", value: "oct" },
+  { label: "NOV", value: "nov" },
+  { label: "DEC", value: "dec" },
+  { label: "YTD", value: "year_to_date" },
+];
+
+export const AdminReports: React.FC<Props> = ({ onNavigate }) => {
   const { currentLocationId } = useLocation();
+  const reduceMotion = useReducedMotion();
   const [activeReport, setActiveReport] = useState<"sales" | "inventory" | "staff">("sales");
   const [dateRange, setDateRange] = useState<DateRange>("this_week");
   const [startDate, setStartDate] = useState(() => {
@@ -51,8 +94,22 @@ export const AdminReports: React.FC = () => {
 
   // Manual refetch trigger for custom date range
   const [customApplyTick, setCustomApplyTick] = useState(0);
+  /** Changes only for an explicit report/period switch so background refreshes never animate. */
+  const [viewRevision, setViewRevision] = useState(0);
 
   const fmt = (d: Date) => toLocalDateStr(d);
+
+  const handlePeriodChange = (value: DateRange) => {
+    setLoading(true);
+    setDateRange(value);
+    setViewRevision((r) => r + 1);
+  };
+
+  const handleReportChange = (value: "sales" | "inventory" | "staff") => {
+    setLoading(true);
+    setActiveReport(value);
+    setViewRevision((r) => r + 1);
+  };
 
   const getDateRange = useCallback((): { start: string; end: string } => {
     const today = new Date();
@@ -474,90 +531,93 @@ export const AdminReports: React.FC = () => {
   const lowStockItems = inventoryItems.filter((i: any) => i.stock <= (i.low_stock_threshold || 10));
   const outOfStockItems = inventoryItems.filter((i: any) => i.stock <= 0);
 
-  const labelStyle = "text-[9px] text-erl-accent-muted tracking-widest uppercase font-bold";
+  const labelStyle = "text-[12px] text-erl-text-secondary tracking-widest uppercase font-bold";
+
+  // ── Sales report derived view state ──────────────────────────────────────
+  const todayStr = toLocalDateStr();
+  const cogsNotConfigured = salesSummary.totalRevenue > 0 && salesSummary.totalCOGS === 0;
+
+  const bestDay = useMemo(() => {
+    if (!salesData.length) return null;
+    return salesData.reduce((best, d) => (d.revenue > best.revenue ? d : best), salesData[0]);
+  }, [salesData]);
+
+  const worstDay = useMemo(() => {
+    if (!salesData.length) return null;
+    return salesData.reduce((worst, d) => (d.revenue < worst.revenue ? d : worst), salesData[0]);
+  }, [salesData]);
+
+  const sparkSeries = useMemo(() => salesData.map((d) => d.revenue), [salesData]);
+
+  const exportActions = [
+    {
+      id: "csv",
+      label: "Export CSV",
+      description: "Spreadsheet-ready rows",
+      onSelect: () => {
+        if (activeReport === "sales") exportSalesCSV();
+        else if (activeReport === "staff") exportStaffCSV();
+        else exportInventoryCSV();
+      },
+    },
+    { id: "pdf", label: "Export PDF", description: "Print-ready document", onSelect: exportPDF },
+    { id: "excel", label: "Export Excel", description: "Formatted .xlsx workbook", onSelect: () => exportExcel() },
+    { id: "print", label: "Print", description: "Choose a print layout", onSelect: () => setShowPrintModal(true) },
+  ];
 
   return (
     <div className="flex flex-col flex-1 overflow-hidden min-h-0">
       {/* Report Type Tabs */}
-      <div className="flex flex-col sm:flex-row gap-2 sm:gap-1.5 px-4 py-3 border-b border-erl-border-default flex-shrink-0 justify-between items-start sm:items-center">
-        <div className="flex gap-1.5 overflow-x-auto scrollbar-none w-full sm:w-auto pb-1 sm:pb-0">
+      <div className="flex flex-col sm:flex-row gap-2 sm:gap-3 px-4 py-3 border-b border-erl-border-default flex-shrink-0 justify-between items-start sm:items-center">
+        <div className="flex gap-1.5 overflow-x-auto hide-scrollbar w-full sm:w-auto pb-1 sm:pb-0">
           {([["sales", "Sales Report"], ["inventory", "Inventory Report"], ["staff", "Staff Report"]] as const).map(([key, label]) => (
-            <button key={key} onClick={() => setActiveReport(key)} className={`
-              flex-shrink-0 px-5 py-[7px] rounded-lg text-[9px] font-bold tracking-wide cursor-pointer uppercase
-              ${activeReport === key ? "border-[1.5px] border-erl-accent bg-erl-accent/15 text-erl-accent" : "border-[1.5px] border-erl-border-default bg-transparent text-erl-secondary"}
+            <button key={key} onClick={() => handleReportChange(key)} className={`
+              flex-shrink-0 px-4 py-[7px] rounded-lg text-[12px] font-bold tracking-wide cursor-pointer uppercase
+              ${activeReport === key ? "border-[1.5px] border-erl-accent bg-erl-accent/15 text-erl-accent" : "border-[1.5px] border-erl-border-default bg-transparent text-erl-text-secondary"}
             `}>
               {label}
             </button>
           ))}
         </div>
-        <div className="flex gap-2 w-full sm:w-auto">
-          <button onClick={() => {
-            if (activeReport === "sales") exportSalesCSV();
-            else if (activeReport === "staff") exportStaffCSV();
-            else exportInventoryCSV();
-          }} className="flex-1 sm:flex-none px-4 py-[7px] rounded-lg text-[9px] font-bold tracking-wide cursor-pointer uppercase border-[1.5px] border-erl-success bg-erl-success/10 text-erl-success">
-            📥 CSV
-          </button>
-          <button onClick={exportPDF} className="flex-1 sm:flex-none px-4 py-[7px] rounded-lg text-[9px] font-bold tracking-wide cursor-pointer uppercase border-[1.5px] border-erl-danger bg-erl-danger/10 text-erl-danger">
-            📥 PDF
-          </button>
-          <button onClick={() => exportExcel()} className="flex-1 sm:flex-none px-4 py-[7px] rounded-lg text-[9px] font-bold tracking-wide cursor-pointer uppercase border-[1.5px] border-[#217346] bg-[#217346]/10 text-[#217346]">
-            📥 Excel
-          </button>
-          <button onClick={() => setShowPrintModal(true)} className="flex-1 sm:flex-none px-4 py-[7px] rounded-lg text-[9px] font-bold tracking-wide cursor-pointer uppercase border-[1.5px] border-erl-accent bg-erl-accent/10 text-erl-accent">
-            🖨 Print
-          </button>
-        </div>
+        <ExportMenu actions={exportActions} className="w-full sm:w-auto" />
       </div>
 
       {/* Date Range Selector (only for Sales and Staff reports) */}
       {activeReport !== "inventory" && (
         <div className="flex flex-col gap-2 px-4 py-3 border-b border-erl-border-subtle">
           <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 flex-wrap">
-            <div className="text-[9px] text-erl-muted tracking-wide flex-shrink-0">PERIOD:</div>
-            <div className="flex items-center gap-2 flex-wrap">
-              {([
-                ["Today", "today"],
-                ["This Week", "this_week"],
-                ["Last 2 Weeks", "last_2_weeks"],
-                ["This Month", "this_month"],
-                ["Last Month", "last_month"],
-              ] as const).map(([label, value]) => (
-                <button key={value} onClick={() => setDateRange(value)} className={`
-                  px-2.5 py-1 text-[8px] rounded-md cursor-pointer
-                  ${dateRange === value ? "border border-erl-accent bg-erl-accent/15 text-erl-accent font-bold" : "border border-erl-border-subtle bg-transparent text-erl-muted font-normal"}
-                `}>
-                  {label}
-                </button>
-              ))}
-            </div>
+            <span className="admin-kicker flex-shrink-0">Period</span>
+            <PeriodPills
+              options={PERIOD_OPTIONS}
+              value={dateRange}
+              onChange={handlePeriodChange}
+              layoutId="admin-period-pill"
+              label="Report period"
+            />
           </div>
           <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 flex-wrap">
-            <div className="text-[9px] text-erl-muted tracking-wide flex-shrink-0">MONTH:</div>
-            <div className="flex items-center gap-2 flex-wrap">
-              {(["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"] as const).map((month) => (
-                <button key={month} onClick={() => setDateRange(month)} className={`
-                  px-2 py-1 text-[8px] rounded-md cursor-pointer
-                  ${dateRange === month ? "border border-erl-accent bg-erl-accent/15 text-erl-accent font-bold" : "border border-erl-border-subtle bg-transparent text-erl-muted font-normal"}
-                `}>
-                  {month.toUpperCase()}
-                </button>
-              ))}
-              <button onClick={() => setDateRange("year_to_date")} className={`
-                px-2.5 py-1 text-[8px] rounded-md cursor-pointer
-                ${dateRange === "year_to_date" ? "border border-erl-accent bg-erl-accent/15 text-erl-accent font-bold" : "border border-erl-border-subtle bg-transparent text-erl-muted font-normal"}
-              `}>
-                Year to Date
-              </button>
-            </div>
+            <span className="admin-kicker flex-shrink-0">Month</span>
+            <PeriodPills
+              options={MONTH_OPTIONS}
+              value={dateRange}
+              onChange={handlePeriodChange}
+              layoutId="admin-month-pill"
+              label="Report month"
+            />
           </div>
           {dateRange === "custom" && (
             <div className="flex items-center gap-2">
               <AnimatedDatePicker value={startDate} onChange={setStartDate} className="min-w-[130px]" />
-              <span className="text-erl-muted text-[10px]">to</span>
+              <span className="text-erl-text-secondary text-[12px]">to</span>
               <AnimatedDatePicker value={endDate} onChange={setEndDate} className="min-w-[130px]" />
-              <button onClick={() => setCustomApplyTick(t => t + 1)}
-                className="px-2.5 py-1 text-[8px] rounded-md cursor-pointer border border-erl-accent bg-erl-accent text-erl-base font-bold">
+              <button
+                onClick={() => {
+                  setLoading(true);
+                  setCustomApplyTick((t) => t + 1);
+                  setViewRevision((r) => r + 1);
+                }}
+                className="admin-btn admin-btn--primary"
+              >
                 Apply
               </button>
             </div>
@@ -567,90 +627,326 @@ export const AdminReports: React.FC = () => {
 
       {/* Content */}
       <div className="scroll-area flex-1 p-4 overflow-y-auto">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={viewRevision}
+            initial={reduceMotion ? false : { opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduceMotion ? undefined : { opacity: 0 }}
+            transition={{ duration: reduceMotion ? 0 : 0.18, ease: [0.16, 1, 0.3, 1] }}
+          >
         {loading ? (
-          <div className="text-center text-erl-muted py-12">Loading...</div>
+          <div className="admin-stack" role="status" aria-label="Loading report">
+            <Skeleton className="w-full h-72" radius="1rem" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <Skeleton key={i} className="h-20" radius="1rem" />
+              ))}
+            </div>
+            <Skeleton className="w-full h-64" radius="1rem" />
+          </div>
         ) : (
           <>
             {/* SALES REPORT */}
             {activeReport === "sales" && (
               <div>
                 {/* Charts */}
-                <div className="bg-erl-surface rounded-xl p-4 mb-4">
-                  <div className="text-[10px] text-erl-muted tracking-widest uppercase mb-3">
-                    Revenue vs Profit
+                <section className="admin-panel mb-4">
+                  <div className="admin-panel-head">
+                    <div>
+                      <h2 className="admin-panel-title">{cogsNotConfigured ? "Revenue Trend" : "Revenue vs Profit"}</h2>
+                      <p className="admin-subtitle">
+                        {cogsNotConfigured
+                          ? "Daily revenue totals — profit is unavailable until COGS is set up"
+                          : "Daily totals for the selected period"}
+                      </p>
+                    </div>
                   </div>
                   {salesData.length > 0 ? (
-                    <ResponsiveContainer width="100%" height={220}>
-                      <LineChart data={salesData}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
-                        <XAxis dataKey="date" tick={{ fontSize: 8, fill: "var(--text-muted)" }} />
-                        <YAxis tick={{ fontSize: 8, fill: "var(--text-muted)" }} tickFormatter={(v) => `₱${(v / 1000).toFixed(0)}k`} />
-                        <Tooltip
-                          formatter={(value: any, name: any) => [formatCurrency(value), name]}
-                          contentStyle={{ background: "var(--bg-elevated)", border: "1px solid var(--border-medium)", borderRadius: 8, fontSize: 10 }}
-                        />
-                        <Legend wrapperStyle={{ fontSize: 10 }} />
-                        <Line type="monotone" dataKey="revenue" stroke="var(--gold)" strokeWidth={2} dot={{ fill: "var(--gold)", r: 2 }} name="Revenue" />
-                        <Line type="monotone" dataKey="profit" stroke="var(--success)" strokeWidth={2} dot={{ fill: "var(--success)", r: 2 }} name="Profit" />
-                        <Line type="monotone" dataKey="cogs" stroke="var(--danger)" strokeWidth={1.5} dot={{ fill: "var(--danger)", r: 2 }} name="COGS" strokeDasharray="4 4" />
-                      </LineChart>
-                    </ResponsiveContainer>
+                    <>
+                      <ResponsiveContainer width="100%" height={240}>
+                        <LineChart data={salesData} margin={{ top: 8, right: 8, bottom: 4, left: 4 }}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
+                          <XAxis
+                            dataKey="date"
+                            tick={{ fontSize: 12, fill: "var(--chart-axis)" }}
+                            tickFormatter={(v: string) => v?.slice(5) ?? ""}
+                            minTickGap={24}
+                            axisLine={{ stroke: "var(--color-border-medium)" }}
+                            tickLine={false}
+                          />
+                          <YAxis
+                            tick={{ fontSize: 12, fill: "var(--chart-axis)" }}
+                            tickFormatter={(v) => "PHP " + (v / 1000).toFixed(0) + "k"}
+                            axisLine={false}
+                            tickLine={false}
+                            width={48}
+                          />
+                          <Tooltip
+                            formatter={(value: any, name: any) => [formatCurrency(value), name]}
+                            contentStyle={{
+                              background: "var(--bg-elevated)",
+                              border: "1px solid var(--border-medium)",
+                              borderRadius: 8,
+                              fontSize: 12,
+                              fontVariantNumeric: "lining-nums tabular-nums",
+                            }}
+                            labelStyle={{ color: "var(--text-primary)", fontSize: 12 }}
+                          />
+                          {/* Straight segments — smoothed splines overshoot on daily totals. */}
+                          <Line
+                            type="linear"
+                            dataKey="revenue"
+                            stroke="var(--chart-revenue)"
+                            strokeWidth={2.25}
+                            dot={{ fill: "var(--chart-revenue)", r: 2.5 }}
+                            activeDot={{ r: 4 }}
+                            name="Revenue"
+                            animationDuration={reduceMotion ? 0 : 280}
+                          />
+                          {!cogsNotConfigured ? (
+                            <>
+                              <Line
+                                type="linear"
+                                dataKey="profit"
+                                stroke="var(--chart-profit)"
+                                strokeWidth={2}
+                                dot={{ fill: "var(--chart-profit)", r: 2 }}
+                                name="Profit"
+                                animationDuration={reduceMotion ? 0 : 280}
+                              />
+                              <Line
+                                type="linear"
+                                dataKey="cogs"
+                                stroke="var(--chart-cogs)"
+                                strokeWidth={1.5}
+                                strokeDasharray="5 4"
+                                dot={{ fill: "var(--chart-cogs)", r: 2 }}
+                                name="COGS"
+                                animationDuration={reduceMotion ? 0 : 280}
+                              />
+                            </>
+                          ) : null}
+                          {salesData.some((d) => d.date === todayStr) ? (
+                            <ReferenceLine
+                              x={todayStr}
+                              stroke="var(--chart-compare)"
+                              strokeDasharray="3 3"
+                              label={{
+                                value: "partial",
+                                position: "insideTopRight",
+                                fill: "var(--chart-axis)",
+                                fontSize: 12,
+                              }}
+                            />
+                          ) : null}
+                        </LineChart>
+                      </ResponsiveContainer>
+
+                      <div className="admin-legend">
+                        <span className="admin-legend-item">
+                          <span className="admin-legend-swatch" style={{ background: "var(--chart-revenue)" }} aria-hidden="true" />
+                          Revenue
+                        </span>
+                        {!cogsNotConfigured ? (
+                          <>
+                            <span className="admin-legend-item">
+                              <span className="admin-legend-swatch" style={{ background: "var(--chart-profit)" }} aria-hidden="true" />
+                              Profit
+                            </span>
+                            <span className="admin-legend-item">
+                              <span className="admin-legend-swatch admin-legend-swatch--dashed" style={{ color: "var(--chart-cogs)" }} aria-hidden="true" />
+                              COGS
+                            </span>
+                          </>
+                        ) : null}
+                      </div>
+                    </>
                   ) : (
-                    <div className="text-center text-erl-muted py-8">No sales data for this period</div>
+                    <EmptyState
+                      size="block"
+                      title="No sales data for this period"
+                      description="Pick another date range, or check that completed orders exist for these dates."
+                    />
                   )}
-                </div>
+                </section>
 
                 {/* Summary Cards */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 mb-4">
-                  {[
-                    { label: "Total Revenue", value: formatCurrency(salesSummary.totalRevenue), color: "text-erl-accent" },
-                    { label: "Total Orders", value: String(salesSummary.totalOrders), color: "text-erl-text-primary" },
-                    { label: "Avg Order", value: formatCurrency(salesSummary.avgOrder), color: "text-erl-success" },
-                    { label: "COGS", value: formatCurrency(salesSummary.totalCOGS), color: "text-erl-danger" },
-                    { label: "Gross Profit", value: formatCurrency(salesSummary.grossProfit), color: salesSummary.grossProfit >= 0 ? "text-erl-success" : "text-erl-danger" },
-                    { label: "Margin", value: salesSummary.totalRevenue > 0 ? `${((salesSummary.grossProfit / salesSummary.totalRevenue) * 100).toFixed(1)}%` : "0%", color: "text-erl-muted" },
-                  ].map(({ label, value, color }) => (
-                    <div key={label} className="bg-erl-surface rounded-[10px] p-3">
-                      <div className={labelStyle}>{label}</div>
-                      <div className={`text-base font-bold mt-1 ${color}`}>{value}</div>
+                <Stagger className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-4">
+                  <StaggerItem>
+                    <KpiCard
+                      label="Total Revenue"
+                      value={salesSummary.totalRevenue}
+                      format={formatCurrency}
+                      subLabel="Selected period"
+                      animateKey={`${dateRange}-${startDate}-${endDate}`}
+                    />
+                  </StaggerItem>
+                  <StaggerItem>
+                    <KpiCard
+                      label="Total Orders"
+                      value={salesSummary.totalOrders}
+                      format={(n) => Math.round(n).toLocaleString("en-PH")}
+                      subLabel="Selected period"
+                      tone="neutral"
+                      animateKey={`${dateRange}-${startDate}-${endDate}`}
+                    />
+                  </StaggerItem>
+                  <StaggerItem>
+                    <KpiCard
+                      label="Avg Order"
+                      value={salesSummary.avgOrder}
+                      format={formatCurrency}
+                      subLabel="Per ticket"
+                      tone="positive"
+                      animateKey={`${dateRange}-${startDate}-${endDate}`}
+                    />
+                  </StaggerItem>
+                  <StaggerItem>
+                    <KpiCard
+                      label="COGS"
+                      value={salesSummary.totalCOGS}
+                      format={formatCurrency}
+                      subLabel="Cost of Goods"
+                      tone="neutral"
+                      animateKey={`${dateRange}-${startDate}-${endDate}`}
+                    />
+                  </StaggerItem>
+                  {cogsNotConfigured ? (
+                    <StaggerItem>
+                      <div className="admin-panel admin-panel--tight" style={{ minHeight: "100%" }}>
+                        <span className="admin-kicker">Gross Profit</span>
+                        <span className="admin-secondary-value text-erl-text-secondary">Not available</span>
+                        <span className="admin-secondary-sub">COGS is not configured</span>
+                      </div>
+                    </StaggerItem>
+                  ) : (
+                    <StaggerItem>
+                      <KpiCard
+                        label="Gross Profit"
+                        value={salesSummary.grossProfit}
+                        format={formatCurrency}
+                        subLabel="Revenue minus COGS"
+                        tone={salesSummary.grossProfit >= 0 ? "positive" : "negative"}
+                        animateKey={`${dateRange}-${startDate}-${endDate}`}
+                      />
+                    </StaggerItem>
+                  )}
+                  {cogsNotConfigured ? (
+                    <StaggerItem>
+                      <div className="admin-panel admin-panel--tight" style={{ minHeight: "100%" }}>
+                        <span className="admin-kicker">Margin</span>
+                        <span className="admin-secondary-value text-erl-text-secondary">Not available</span>
+                        <span className="admin-secondary-sub">COGS is not configured</span>
+                      </div>
+                    </StaggerItem>
+                  ) : (
+                    <StaggerItem>
+                      <KpiCard
+                        label="Margin"
+                        value={salesSummary.totalRevenue > 0 ? (salesSummary.grossProfit / salesSummary.totalRevenue) * 100 : 0}
+                        format={(n) => `${n.toFixed(1)}%`}
+                        subLabel="Profit over revenue"
+                        tone={salesSummary.grossProfit >= 0 ? "positive" : "negative"}
+                        animateKey={`${dateRange}-${startDate}-${endDate}`}
+                      />
+                    </StaggerItem>
+                  )}
+                </Stagger>
+
+                {cogsNotConfigured && (
+                  <div className="admin-panel mb-4" style={{ borderColor: "rgb(var(--color-accent) / 0.35)" }}>
+                    <div className="flex items-start gap-3 flex-wrap">
+                      <span className="admin-empty-icon" style={{ marginBottom: 0 }} aria-hidden="true">
+                        <Calculator size={18} strokeWidth={1.75} />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="admin-empty-title m-0">COGS not set up</p>
+                        <p className="admin-empty-desc m-0 mt-1" style={{ maxWidth: "60ch" }}>
+                          Cost of goods is zero for this period, so profit and margin cannot be calculated.
+                          Set costs on your inventory items and map them through the menu recipes.
+                        </p>
+                      </div>
+                      {onNavigate ? (
+                        <button
+                          type="button"
+                          onClick={() => onNavigate("cogs")}
+                          className="admin-btn admin-btn--primary"
+                        >
+                          Open COGS page
+                          <ChevronRight size={14} strokeWidth={2} />
+                        </button>
+                      ) : null}
                     </div>
-                  ))}
-                </div>
+                  </div>
+                )}
 
                 {/* Daily Breakdown Table */}
                 {salesData.length > 0 && (
-                  <div className="bg-erl-surface rounded-xl overflow-hidden">
-                    <div className="px-3.5 py-2.5 border-b border-erl-border-subtle text-[9px] font-semibold text-erl-muted tracking-widest uppercase">
-                      Daily Breakdown
+                  <section className="admin-panel admin-panel--flush">
+                    <div className="admin-panel-head px-4 pt-4">
+                      <div>
+                        <h2 className="admin-panel-title">Daily Breakdown</h2>
+                        <p className="admin-subtitle">Best and worst days are highlighted</p>
+                      </div>
                     </div>
-                    <div className="overflow-x-auto">
-                    <table className="w-full border-collapse text-[10px]">
-                      <thead>
-                        <tr className="bg-erl-elevated">
-                          <th className="px-3 py-2 text-left text-erl-muted font-semibold">Date</th>
-                          <th className="px-3 py-2 text-right text-erl-muted font-semibold">Orders</th>
-                          <th className="px-3 py-2 text-right text-erl-muted font-semibold">Revenue</th>
-                          <th className="px-3 py-2 text-right text-erl-muted font-semibold">COGS</th>
-                          <th className="px-3 py-2 text-right text-erl-muted font-semibold">Profit</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {salesData.map((d) => (
-                          <tr key={d.date} className="border-t border-erl-border-subtle">
-                            <td className="px-3 py-2 text-erl-secondary">{d.date}</td>
-                            <td className="px-3 py-2 text-right text-erl-muted">{d.orders}</td>
-                            <td className="px-3 py-2 text-right text-erl-accent font-semibold">{formatCurrency(d.revenue)}</td>
-                            <td className="px-3 py-2 text-right text-erl-danger">{formatCurrency(d.cogs)}</td>
-                            <td className="px-3 py-2 text-right text-erl-success font-semibold">{formatCurrency(d.profit)}</td>
+                    <div className="admin-table-wrap">
+                      <table className="admin-table">
+                        <thead>
+                          <tr>
+                            <th>Date</th>
+                            <th className="num">Orders</th>
+                            <th className="num">Revenue</th>
+                            <th className="num">COGS</th>
+                            <th className="num">Profit</th>
+                            <th className="num">Trend</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
+                        </thead>
+                        <tbody>
+                          {salesData.map((d, index) => {
+                            const isBest = bestDay?.date === d.date && salesData.length > 1;
+                            const isWorst = worstDay?.date === d.date && salesData.length > 1;
+                            const isPartial = d.date === todayStr;
+                            return (
+                              <tr
+                                key={d.date}
+                                className={`${isBest ? "is-best" : ""} ${isWorst ? "is-worst" : ""}`}
+                              >
+                                <td className="text-erl-text-primary">
+                                  {d.date}
+                                  {isPartial ? (
+                                    <span className="admin-partial-tag" title="Today is still in progress">
+                                      partial
+                                    </span>
+                                  ) : null}
+                                  {isBest ? <span className="admin-row-tag admin-row-tag--best">best</span> : null}
+                                  {isWorst ? <span className="admin-row-tag admin-row-tag--worst">lowest</span> : null}
+                                </td>
+                                <td className="num">{d.orders}</td>
+                                <td className="num text-erl-accent font-semibold">{formatCurrency(d.revenue)}</td>
+                                <td className="num text-erl-text-secondary">{formatCurrency(d.cogs)}</td>
+                                <td className={`num font-semibold ${cogsNotConfigured ? "text-erl-text-secondary" : d.profit >= 0 ? "text-erl-success" : "text-erl-danger"}`}>
+                                  {cogsNotConfigured ? "—" : formatCurrency(d.profit)}
+                                </td>
+                                <td className="num">
+                                  <Sparkline
+                                    values={sparkSeries}
+                                    highlightIndex={index}
+                                    color={isPartial ? "var(--chart-compare)" : "var(--chart-revenue)"}
+                                    label={`Revenue trend for ${d.date}`}
+                                    className="ml-auto"
+                                  />
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </section>
+                )}
+              </div>
+            )}
 
           {/* INVENTORY REPORT */}
             {activeReport === "inventory" && (
@@ -662,7 +958,7 @@ export const AdminReports: React.FC = () => {
                     <div className={labelStyle}>Total Items</div>
                   </div>
                   <div className="bg-erl-surface rounded-[10px] p-3 text-center">
-                    <div className="text-xl font-bold text-[#e8a020]">{lowStockItems.length}</div>
+                    <div className="text-xl font-bold text-erl-danger">{lowStockItems.length}</div>
                     <div className={labelStyle}>Low Stock</div>
                   </div>
                   <div className="bg-erl-surface rounded-[10px] p-3 text-center">
@@ -682,7 +978,7 @@ export const AdminReports: React.FC = () => {
                     <div className={labelStyle}>Avg Days of Supply</div>
                   </div>
                   <div className="bg-erl-surface rounded-[10px] p-3 text-center">
-                    <div className="text-xl font-bold text-erl-secondary">{formatCurrency(totalInventoryValue)}</div>
+                    <div className="text-xl font-bold text-erl-text-primary">{formatCurrency(totalInventoryValue)}</div>
                     <div className={labelStyle}>Total Inventory Value</div>
                   </div>
                 </div>
@@ -690,20 +986,19 @@ export const AdminReports: React.FC = () => {
                 {/* Turnover by Category Chart */}
                 {turnoverByCategory.length > 0 && (
                   <div className="bg-erl-surface rounded-xl p-4 mb-4">
-                    <div className="text-[10px] text-erl-muted tracking-widest uppercase mb-3">
+                    <div className="text-[12px] text-erl-text-secondary tracking-widest uppercase mb-3">
                       Turnover Rate by Category
                     </div>
                     <ResponsiveContainer width="100%" height={200}>
                       <BarChart data={turnoverByCategory}>
                         <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
-                        <XAxis dataKey="category" tick={{ fontSize: 8, fill: "var(--text-muted)" }} />
-                        <YAxis tick={{ fontSize: 8, fill: "var(--text-muted)" }} />
+                        <XAxis dataKey="category" tick={{ fontSize: 12, fill: "var(--chart-axis)" }} />
+                        <YAxis tick={{ fontSize: 12, fill: "var(--chart-axis)" }} />
                         <Tooltip
-                          contentStyle={{ background: "var(--bg-elevated)", border: "1px solid var(--border-medium)", borderRadius: 8, fontSize: 10 }}
+                          contentStyle={{ background: "var(--bg-elevated)", border: "1px solid var(--border-medium)", borderRadius: 8, fontSize: 12 }}
                           formatter={(value: any, name: any) => [name === "turnoverRate" ? `${Number(value).toFixed(1)}x` : formatCurrency(value), name === "turnoverRate" ? "Turnover Rate" : "Stock Value"]}
                         />
-                        <Legend wrapperStyle={{ fontSize: 10 }} />
-                        <Bar dataKey="turnoverRate" fill="var(--gold)" radius={[4, 4, 0, 0]} name="Turnover Rate" />
+                        <Bar dataKey="turnoverRate" fill="var(--chart-revenue)" radius={[4, 4, 0, 0]} name="Turnover Rate" />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -713,7 +1008,7 @@ export const AdminReports: React.FC = () => {
                 {inventoryHistory.length > 0 && (
                   <div className="bg-erl-surface rounded-xl p-4 mb-4">
                     <div className="flex items-center justify-between mb-3">
-                      <div className="text-[10px] text-erl-muted tracking-widest uppercase">Stock Movements</div>
+                      <div className="text-[12px] text-erl-text-secondary tracking-widest uppercase">Stock Movements</div>
                       <AnimatedSelect
                         options={[
                           { value: "", label: "All items" },
@@ -726,17 +1021,17 @@ export const AdminReports: React.FC = () => {
                     <ResponsiveContainer width="100%" height={200}>
                       <BarChart data={inventoryHistory.slice().reverse()}>
                         <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
-                        <XAxis dataKey="created_at" tick={{ fontSize: 8, fill: "var(--text-muted)" }} tickFormatter={(v) => v ? v.slice(0, 10) : ""} />
-                        <YAxis tick={{ fontSize: 8, fill: "var(--text-muted)" }} />
+                        <XAxis dataKey="created_at" tick={{ fontSize: 12, fill: "var(--chart-axis)" }} tickFormatter={(v) => v ? v.slice(0, 10) : ""} minTickGap={24} />
+                        <YAxis tick={{ fontSize: 12, fill: "var(--chart-axis)" }} />
                         <Tooltip
-                          contentStyle={{ background: "var(--bg-elevated)", border: "1px solid var(--border-medium)", borderRadius: 8, fontSize: 10 }}
+                          contentStyle={{ background: "var(--bg-elevated)", border: "1px solid var(--border-medium)", borderRadius: 8, fontSize: 12 }}
                           formatter={(_value: any, _name: any, props: any) => {
                             const row = props?.payload;
                             return [`${row?.quantity || 0} ${row?.unit || ''}`, row?.movement_type || ''];
                           }}
                           labelFormatter={(label: any) => `Date: ${label?.slice(0, 10) || ""}`}
                         />
-                        <Bar dataKey="quantity" fill="var(--gold)" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="quantity" fill="var(--chart-revenue)" radius={[4, 4, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -745,28 +1040,28 @@ export const AdminReports: React.FC = () => {
                 {/* Low Stock Alert Table */}
                 {lowStockItems.length > 0 && (
                   <div className="bg-erl-surface rounded-xl mb-4 overflow-hidden">
-                    <div className="px-3.5 py-2.5 border-b border-erl-border-subtle text-[9px] font-semibold text-[#e8a020] tracking-widest uppercase">
+                    <div className="px-3.5 py-2.5 border-b border-erl-border-subtle text-[12px] font-semibold text-erl-danger tracking-widest uppercase">
                       Low Stock Alerts
                     </div>
-                    <div className="overflow-x-auto">
-                    <table className="w-full border-collapse text-[10px]">
+                    <div className="admin-table-wrap">
+                    <table className="admin-table">
                       <thead>
                         <tr className="bg-erl-elevated">
-                          <th className="px-3 py-2 text-left text-erl-muted font-semibold">Item</th>
-                          <th className="px-3 py-2 text-center text-erl-muted font-semibold">Category</th>
-                          <th className="px-3 py-2 text-right text-erl-muted font-semibold">Stock</th>
-                          <th className="px-3 py-2 text-right text-erl-muted font-semibold">Alert At</th>
+                          <th className="px-3 py-2 text-left text-erl-text-secondary font-semibold">Item</th>
+                          <th className="px-3 py-2 text-center text-erl-text-secondary font-semibold">Category</th>
+                          <th className="px-3 py-2 text-right text-erl-text-secondary font-semibold">Stock</th>
+                          <th className="px-3 py-2 text-right text-erl-text-secondary font-semibold">Alert At</th>
                         </tr>
                       </thead>
                       <tbody>
                         {lowStockItems.map((item: any) => (
                           <tr key={item.id} className="border-t border-erl-border-subtle">
                             <td className="px-3 py-2 text-erl-text-primary font-medium">{item.name}</td>
-                            <td className="px-3 py-2 text-center text-erl-muted">{item.category}</td>
-                            <td className={`px-3 py-2 text-right font-semibold ${item.stock <= 0 ? "text-erl-danger" : "text-[#e8a020]"}`}>
+                            <td className="px-3 py-2 text-center text-erl-text-secondary">{item.category}</td>
+                            <td className={`px-3 py-2 text-right font-semibold ${item.stock <= 0 ? "text-erl-danger" : "text-erl-danger"}`}>
                               {item.stock} {item.unit}
                             </td>
-                            <td className="px-3 py-2 text-right text-erl-muted">
+                            <td className="px-3 py-2 text-right text-erl-text-secondary">
                               {item.low_stock_threshold} {item.unit}
                             </td>
                           </tr>
@@ -779,41 +1074,41 @@ export const AdminReports: React.FC = () => {
 
               {/* Full Inventory Table */}
                 <div className="bg-erl-surface rounded-xl overflow-hidden">
-                  <div className="px-3.5 py-2.5 border-b border-erl-border-subtle text-[9px] font-semibold text-erl-muted tracking-widest uppercase">
+                  <div className="px-3.5 py-2.5 border-b border-erl-border-subtle text-[12px] font-semibold text-erl-text-secondary tracking-widest uppercase">
                     All Inventory Items
                   </div>
-                  <div className="overflow-x-auto">
-                  <table className="w-full border-collapse text-[10px]">
+                  <div className="admin-table-wrap">
+                  <table className="admin-table">
                     <thead>
                       <tr className="bg-erl-elevated">
-                        <th className="px-3 py-2 text-left text-erl-muted font-semibold">Item</th>
-                        <th className="px-3 py-2 text-center text-erl-muted font-semibold">Category</th>
-                        <th className="px-3 py-2 text-right text-erl-muted font-semibold">Stock</th>
-                        <th className="px-3 py-2 text-right text-erl-muted font-semibold">Unit</th>
-                        <th className="px-3 py-2 text-right text-erl-muted font-semibold">Purchase Cost</th>
-                        <th className="px-3 py-2 text-right text-erl-muted font-semibold">Unit Cost</th>
+                        <th className="px-3 py-2 text-left text-erl-text-secondary font-semibold">Item</th>
+                        <th className="px-3 py-2 text-center text-erl-text-secondary font-semibold">Category</th>
+                        <th className="px-3 py-2 text-right text-erl-text-secondary font-semibold">Stock</th>
+                        <th className="px-3 py-2 text-right text-erl-text-secondary font-semibold">Unit</th>
+                        <th className="px-3 py-2 text-right text-erl-text-secondary font-semibold">Purchase Cost</th>
+                        <th className="px-3 py-2 text-right text-erl-text-secondary font-semibold">Unit Cost</th>
                       </tr>
                     </thead>
                     <tbody>
                       {inventoryItems.map((item: any) => (
                         <tr key={item.id} className="border-t border-erl-border-subtle">
                           <td className="px-3 py-2 text-erl-text-primary font-medium">{item.name}</td>
-                          <td className="px-3 py-2 text-center text-erl-muted">{item.category}</td>
-                          <td className={`px-3 py-2 text-right ${item.stock <= (item.low_stock_threshold || 10) ? "text-erl-danger" : "text-erl-secondary"}`}>
+                          <td className="px-3 py-2 text-center text-erl-text-secondary">{item.category}</td>
+                          <td className={`px-3 py-2 text-right ${item.stock <= (item.low_stock_threshold || 10) ? "text-erl-danger" : "text-erl-text-primary"}`}>
                             {item.stock}
                           </td>
-                          <td className="px-3 py-2 text-right text-erl-muted">{item.unit}</td>
-                          <td className="px-3 py-2 text-right text-erl-secondary">
+                          <td className="px-3 py-2 text-right text-erl-text-secondary">{item.unit}</td>
+                          <td className="px-3 py-2 text-right text-erl-text-primary">
                             {item.purchase_cost != null ? formatCurrency(item.purchase_cost) : "-"}
                           </td>
-                          <td className="px-3 py-2 text-right text-erl-secondary">
+                          <td className="px-3 py-2 text-right text-erl-text-primary">
                             {item.unit_cost != null ? formatCurrency(item.unit_cost) : "-"}
                           </td>
                         </tr>
                       ))}
                       {inventoryItems.length === 0 && (
                         <tr>
-                          <td colSpan={6} className="p-6 text-center text-erl-muted">
+                          <td colSpan={6} className="p-6 text-center text-erl-text-secondary">
                             No inventory items found
                           </td>
                         </tr>
@@ -829,36 +1124,36 @@ export const AdminReports: React.FC = () => {
             {activeReport === "staff" && (
               <div>
                 <div className="bg-erl-surface rounded-xl overflow-hidden">
-                  <div className="px-3.5 py-2.5 border-b border-erl-border-subtle text-[9px] font-semibold text-erl-muted tracking-widest uppercase">
+                  <div className="px-3.5 py-2.5 border-b border-erl-border-subtle text-[12px] font-semibold text-erl-text-secondary tracking-widest uppercase">
                     Staff Performance ({startDate} to {endDate})
                   </div>
-                  <div className="overflow-x-auto">
-                  <table className="w-full border-collapse text-[10px]">
+                  <div className="admin-table-wrap">
+                  <table className="admin-table">
                     <thead>
                       <tr className="bg-erl-elevated">
-                        <th className="px-3 py-2 text-left text-erl-muted font-semibold">Staff</th>
-                        <th className="px-3 py-2 text-right text-erl-muted font-semibold">Orders</th>
-                        <th className="px-3 py-2 text-right text-erl-muted font-semibold">Revenue</th>
-                        <th className="px-3 py-2 text-right text-erl-muted font-semibold">Avg/Order</th>
-                        <th className="px-3 py-2 text-right text-erl-muted font-semibold">Hours</th>
-                        <th className="px-3 py-2 text-right text-erl-muted font-semibold">Revenue/Hr</th>
+                        <th className="px-3 py-2 text-left text-erl-text-secondary font-semibold">Staff</th>
+                        <th className="px-3 py-2 text-right text-erl-text-secondary font-semibold">Orders</th>
+                        <th className="px-3 py-2 text-right text-erl-text-secondary font-semibold">Revenue</th>
+                        <th className="px-3 py-2 text-right text-erl-text-secondary font-semibold">Avg/Order</th>
+                        <th className="px-3 py-2 text-right text-erl-text-secondary font-semibold">Hours</th>
+                        <th className="px-3 py-2 text-right text-erl-text-secondary font-semibold">Revenue/Hr</th>
                       </tr>
                     </thead>
                     <tbody>
                       {staffStats.map((s) => (
                         <tr key={s.staff_id} className="border-t border-erl-border-subtle">
                           <td className="px-3 py-2 text-erl-text-primary font-medium">
-                            <span className="inline-block w-5 h-5 rounded-full text-[8px] font-bold text-white text-center leading-5 mr-2" style={{ background: s.color || '#888' }}>
+                            <span className="inline-block w-6 h-6 rounded-full text-[12px] font-bold text-white text-center leading-6 mr-2 align-middle" style={{ background: s.color || '#888' }}>
                               {s.initials || '?'}
                             </span>
                             {s.name}
                           </td>
-                          <td className="px-3 py-2 text-right text-erl-muted">{s.orders}</td>
+                          <td className="px-3 py-2 text-right text-erl-text-secondary">{s.orders}</td>
                           <td className="px-3 py-2 text-right text-erl-accent font-semibold">{formatCurrency(s.revenue)}</td>
-                          <td className="px-3 py-2 text-right text-erl-secondary">
+                          <td className="px-3 py-2 text-right text-erl-text-primary">
                             {s.orders > 0 ? formatCurrency(s.revenue / s.orders) : "-"}
                           </td>
-                          <td className="px-3 py-2 text-right text-erl-muted">
+                          <td className="px-3 py-2 text-right text-erl-text-secondary">
                             {s.hoursWorked > 0 ? `${s.hoursWorked.toFixed(1)}h` : "-"}
                           </td>
                           <td className="px-3 py-2 text-right text-erl-success font-semibold">
@@ -868,7 +1163,7 @@ export const AdminReports: React.FC = () => {
                       ))}
                       {staffStats.length === 0 && (
                         <tr>
-                          <td colSpan={6} className="p-6 text-center text-erl-muted">
+                          <td colSpan={6} className="p-6 text-center text-erl-text-secondary">
                             No staff data for this period
                           </td>
                         </tr>
@@ -881,6 +1176,8 @@ export const AdminReports: React.FC = () => {
             )}
           </>
         )}
+          </motion.div>
+        </AnimatePresence>
       </div>
 
       {/* Print Modal */}
@@ -978,16 +1275,16 @@ const PrintModal: React.FC<{
                 ${printType === value ? "border-2 border-erl-accent bg-erl-accent/15" : "border-2 border-erl-border-default bg-transparent"}
               `}>
                 <div className="text-xs font-bold text-erl-text-primary mb-0.5">{label}</div>
-                <div className="text-[10px] text-erl-muted">{desc}</div>
+                <div className="text-[12px] text-erl-text-secondary">{desc}</div>
               </button>
             ))}
           </div>
 
           <div className="flex gap-2.5">
-            <button onClick={onClose} className="flex-1 py-2.5 rounded-lg border border-erl-border-default bg-transparent text-erl-secondary text-[10px] font-bold cursor-pointer">
+            <button onClick={onClose} className="flex-1 py-2.5 rounded-lg border border-erl-border-default bg-transparent text-erl-text-primary text-[12px] font-bold cursor-pointer">
               Cancel
             </button>
-            <button onClick={handlePrint} className="flex-1 py-2.5 rounded-lg border-none bg-erl-accent text-erl-sidebar text-[10px] font-bold cursor-pointer">
+            <button onClick={handlePrint} className="flex-1 py-2.5 rounded-lg border-none bg-erl-accent text-erl-sidebar text-[12px] font-bold cursor-pointer">
               Print
             </button>
           </div>

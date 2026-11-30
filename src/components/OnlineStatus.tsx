@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 
 export function OnlineStatus() {
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [showBanner, setShowBanner] = useState(false);
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
     const handleOnline = () => {
@@ -29,10 +31,19 @@ export function OnlineStatus() {
     <>
       {/* Persistent status indicator - always visible */}
       <div className="fixed top-2 right-2 z-50 flex items-center gap-1.5 bg-black/60 backdrop-blur-sm rounded-full px-2 py-1">
-        <div
-          className={`w-2 h-2 rounded-full transition-colors ${
-            isOnline ? 'bg-green-400' : 'bg-amber-400 animate-pulse'
-          }`}
+        <motion.span
+          className={`w-2 h-2 rounded-full ${isOnline ? 'bg-green-400' : 'bg-amber-400'}`}
+          animate={
+            reduceMotion
+              ? undefined
+              : { scale: [1, 1.35, 1], opacity: [1, 0.65, 1] }
+          }
+          transition={
+            reduceMotion
+              ? undefined
+              : { duration: 2.4, repeat: Infinity, ease: 'easeInOut' }
+          }
+          style={{ transformOrigin: 'center' }}
         />
         <span className="text-xs text-white/80">
           {isOnline ? 'Online' : 'Offline'}
@@ -49,10 +60,10 @@ export function OnlineStatus() {
           }`}
         >
           <div className="flex items-center gap-2">
-            <div
-              className={`w-2 h-2 rounded-full ${
-                isOnline ? 'bg-green-200' : 'bg-amber-200 animate-pulse'
-              }`}
+            <motion.span
+              className={`w-2 h-2 rounded-full ${isOnline ? 'bg-green-200' : 'bg-amber-200'}`}
+              animate={reduceMotion ? undefined : { opacity: [1, 0.4, 1] }}
+              transition={reduceMotion ? undefined : { duration: 1.2, repeat: Infinity }}
             />
             <span className="font-medium text-sm">
               {isOnline ? 'Back Online' : 'Offline Mode - Orders will sync when connected'}

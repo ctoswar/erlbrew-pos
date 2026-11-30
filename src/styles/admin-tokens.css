@@ -1,0 +1,152 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   ERLBREW ADMIN — DESIGN TOKENS
+   Single source of truth for the admin workspace: colour roles, spacing,
+   radius, type scale and motion durations.
+
+   Loaded from src/styles/global.css. Component classes live in global.css
+   (@layer components); this file only owns custom properties + the numeric
+   typography helper, so it can be imported anywhere without cascade risk.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+:root {
+  /* ── Admin surface ramp (espresso) ─────────────────────────────────────── */
+  --admin-bg:              rgb(var(--color-base));
+  --admin-surface:         rgb(var(--color-surface));
+  --admin-surface-raised:  rgb(var(--color-elevated));
+  --admin-surface-sunken:  rgba(13, 6, 0, 0.45);
+  --admin-surface-hover:   rgba(196, 149, 106, 0.06);
+
+  /* ── Admin text ramp — every role below is WCAG AA (>= 4.5:1) on
+        --admin-surface (rgb(28 17 10)) and on --admin-bg (rgb(15 8 4)). ──── */
+  --admin-text-strong:     #f6ede1;  /* 14.8:1  headings, values            */
+  --admin-text:            #d9c8b4;  /* 10.4:1  body copy                   */
+  --admin-text-muted:      #b39a80;  /*  6.9:1  labels, table cells         */
+  --admin-text-faint:      #957c64;  /*  4.7:1  meta, hints (AA)            */
+  --admin-text-accent:     #c4956a;  /*  6.9:1  accent text, links          */
+
+  /* ── Semantic colour — green = positive, red = negative / alert ───────── */
+  --admin-positive:        #7abf7a;
+  --admin-positive-soft:   rgba(122, 191, 122, 0.12);
+  --admin-positive-line:   rgba(122, 191, 122, 0.32);
+  --admin-negative:        #c97a7a;
+  --admin-negative-soft:   rgba(201, 122, 122, 0.12);
+  --admin-negative-line:   rgba(201, 122, 122, 0.34);
+
+  /* ── Accent / tan family (everything that is not semantic) ─────────────── */
+  --admin-accent:          #c4956a;
+  --admin-accent-soft:     rgba(196, 149, 106, 0.12);
+  --admin-accent-line:     rgba(196, 149, 106, 0.34);
+  --admin-cream:           #d9c8b4;
+  --admin-cream-dim:       #8e7660;
+
+  /* ── Chart series ──────────────────────────────────────────────────────── */
+  --chart-revenue:         #c4956a;  /* tan        — primary series        */
+  --chart-profit:          #7abf7a;  /* green      — positive series        */
+  --chart-cogs:            #a89076;  /* cream      — neutral cost series    */
+  --chart-compare:         rgba(184, 160, 138, 0.42); /* faint yesterday     */
+  --chart-grid:            rgba(196, 149, 106, 0.1);
+  --chart-axis:            #957c64;
+
+  /* ── Spacing scale (4px base) ──────────────────────────────────────────── */
+  --space-1:  0.25rem;   /*  4px */
+  --space-2:  0.5rem;    /*  8px */
+  --space-3:  0.75rem;   /* 12px */
+  --space-4:  1rem;      /* 16px */
+  --space-5:  1.25rem;   /* 20px */
+  --space-6:  1.5rem;    /* 24px */
+  --space-8:  2rem;      /* 32px */
+  --space-10: 2.5rem;    /* 40px */
+  --space-12: 3rem;      /* 48px */
+
+  /* ── Radius scale ──────────────────────────────────────────────────────── */
+  --admin-radius-xs:  0.5rem;   /*  8px */
+  --admin-radius-sm:  0.625rem; /* 10px */
+  --admin-radius-md:  0.875rem; /* 14px */
+  --admin-radius-lg:  1.125rem; /* 18px */
+  --admin-radius-xl:  1.5rem;   /* 24px */
+  --admin-radius-pill: 999px;
+
+  /* ── Type scale — 12px is the hard floor for readable admin text ───────── */
+  --font-numeric: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --admin-text-2xs:   0.75rem;  /* 12px — kickers, table headers, meta   */
+  --admin-text-xs:    0.8125rem;/* 13px — dense table cells                */
+  --admin-text-sm:    0.875rem; /* 14px — BODY default                    */
+  --admin-text-base:  0.9375rem;/* 15px — emphasised body                 */
+  --admin-text-lg:    1.125rem; /* 18px — panel titles                    */
+  --admin-text-xl:    1.375rem; /* 22px — page titles                     */
+  --admin-metric-sm:  1.25rem;  /* 20px — compact metric                  */
+  --admin-metric:     1.625rem; /* 26px — standard metric                 */
+  --admin-metric-lg:  2.125rem; /* 34px — hero metric                     */
+  --admin-metric-xl:  2.75rem;  /* 44px — hero metric on wide screens     */
+
+  --admin-tracking-kicker: 0.14em;
+  --admin-leading-tight:  1.1;
+  --admin-leading-body:   1.45;
+
+  /* ── Motion ────────────────────────────────────────────────────────────── */
+  --motion-fast:     150ms;
+  --motion-base:     220ms;
+  --motion-slow:     280ms;
+  --motion-kpi:      400ms;  /* count-up tween                            */
+  --motion-stagger:  40ms;   /* card load stagger                        */
+  --motion-ease:     cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-spring:   cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+/* ── Numeric typography ────────────────────────────────────────────────────
+   Lining + tabular figures for every money / quantity readout so columns
+   line up and the digits do not fall back to old-style forms.            */
+
+.num,
+.admin-num {
+  font-family: var(--font-numeric);
+  font-variant-numeric: lining-nums tabular-nums;
+  font-feature-settings: 'lnum' 1, 'tnum' 1;
+  letter-spacing: -0.01em;
+}
+
+/* Large display figures: Playfair is kept for headings, but metrics switch
+   to the numeric face so the glyphs stay lining and tabular.              */
+.admin-metric-value {
+  font-family: var(--font-numeric);
+  font-variant-numeric: lining-nums tabular-nums;
+  font-feature-settings: 'lnum' 1, 'tnum' 1;
+  font-weight: 700;
+  line-height: var(--admin-leading-tight);
+  letter-spacing: -0.02em;
+}
+
+/* ── Light theme ──────────────────────────────────────────────────────────
+   The admin text ramp is re-tuned so every role keeps its WCAG AA contrast
+   against the light surfaces.                                          */
+:root[data-theme="white"],
+html[data-theme="white"] {
+  --admin-text-strong:   #2a1f15;  /* 13.1:1 */
+  --admin-text:          #4a3a2c;  /*  9.0:1 */
+  --admin-text-muted:    #6b5947;  /*  6.1:1 */
+  --admin-text-faint:    #7d6a57;  /*  4.6:1 */
+  --admin-text-accent:   #8a5f34;  /*  6.6:1 */
+
+  --admin-positive:      #2f6f2f;
+  --admin-positive-soft: rgba(47, 111, 47, 0.1);
+  --admin-positive-line: rgba(47, 111, 47, 0.28);
+
+  --admin-negative:      #9b2f2f;
+  --admin-negative-soft: rgba(155, 47, 47, 0.09);
+  --admin-negative-line: rgba(155, 47, 47, 0.3);
+
+  --admin-accent:        #8a5f34;
+  --admin-accent-soft:   rgba(138, 95, 52, 0.1);
+  --admin-accent-line:   rgba(138, 95, 52, 0.3);
+  --admin-cream:         #4a3a2c;
+  --admin-cream-dim:     #6b5947;
+
+  --chart-revenue:       #8a5f34;
+  --chart-profit:        #2f6f2f;
+  --chart-cogs:          #8d7a63;
+  --chart-compare:       rgba(90, 74, 58, 0.35);
+  --chart-grid:          rgba(138, 95, 52, 0.12);
+  --chart-axis:          #7d6a57;
+}
+

@@ -9,6 +9,7 @@
 **Development**
 - [Architecture](Architecture)
 - [API Reference](API-Reference)
+- [Login Flow](Login-Flow)
 
 **Project**
 - [Roadmap](Roadmap)

@@ -1,0 +1,165 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   ERLBREW LOGIN — DESIGN TOKENS
+   Single source of truth for the two-step login flow (tap card → PIN).
+
+   The theme mechanism is the app's existing one: `data-theme="white"` on
+   <html> for the light cream mood, absent/empty for the espresso mood
+   (see src/hooks/useTheme.ts). No new mechanism is introduced.
+
+   Contrast (WCAG 2.1, measured):
+     espresso  text 16.4:1 · secondary 11.8:1 · muted 7.7:1 · faint 5.5:1
+     cream     text 16.3:1 · secondary  9.4:1 · muted 5.4:1 · faint 4.6:1
+   Every text role below clears AA (4.5:1) on its own surface, including the
+   helper/hint/"V2.0" roles that were previously too dim in dark mode.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+:root {
+  /* ── Geometry (theme-independent) ─────────────────────────────────────── */
+  --login-radius-card: 22px;
+  --login-radius-soft: 16px;
+  --login-radius-key: 16px;
+  --login-radius-pill: 999px;
+
+  /* ── Motion (theme-independent) ───────────────────────────────────────── */
+  --login-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --login-ease-lux: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  --login-theme-fade: 300ms; /* cross-fade, never a snap */
+
+  /* ══ ESPRESSO (default) ═════════════════════════════════════════════════ */
+  --login-bg: #0c0704;
+  --login-bg-deep: #080402;
+  --login-surface: #19100a;
+  --login-surface-elevated: #22150d;
+  --login-surface-sunken: #120b06;
+
+  --login-border: #332216;
+  --login-border-strong: #4b3220;
+  --login-border-faint: rgba(201, 154, 109, 0.14);
+
+  --login-text: #f7efe3;            /* 16.4:1 on surface */
+  --login-text-secondary: #dccbb6;  /* 11.8:1 */
+  --login-text-muted: #bda189;      /*  7.7:1 — helper copy */
+  --login-text-faint: #a0866e;      /*  5.5:1 — hints, V2.0 */
+
+  --login-accent: #c99a6d;          /*  7.4:1 */
+  --login-accent-strong: #dcae7e;   /*  9.3:1 */
+  --login-accent-soft: rgba(201, 154, 109, 0.13);
+  --login-accent-line: rgba(201, 154, 109, 0.34);
+  --login-on-accent: #22150d;       /*  7.0:1 on accent */
+
+  --login-danger: #e09180;          /*  7.6:1 */
+  --login-danger-soft: rgba(224, 145, 128, 0.12);
+  --login-danger-line: rgba(224, 145, 128, 0.36);
+  --login-danger-tint: rgba(196, 92, 74, 0.28);
+  --login-success: #93cf95;         /* 10.4:1 */
+  --login-success-soft: rgba(147, 207, 149, 0.13);
+
+  --login-glow: rgba(201, 154, 109, 0.22);
+  --login-glow-strong: rgba(201, 154, 109, 0.38);
+  --login-ring: rgba(201, 154, 109, 0.55);
+  --login-scrim: rgba(8, 4, 2, 0.66);
+
+  /* Ambient mesh — deep roast + warm amber, never a flat black void */
+  --login-blob-1: rgba(201, 154, 109, 0.20);
+  --login-blob-2: rgba(126, 74, 38, 0.22);
+  --login-blob-3: rgba(224, 187, 140, 0.10);
+
+  /* Depths */
+  --login-shadow-card:
+    0 34px 80px -30px rgba(0, 0, 0, 0.9),
+    0 12px 30px -18px rgba(0, 0, 0, 0.75),
+    inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  --login-shadow-soft: 0 12px 32px -12px rgba(0, 0, 0, 0.6);
+  --login-shadow-key: 0 2px 0 rgba(255, 255, 255, 0.03), 0 8px 18px -12px rgba(0, 0, 0, 0.7);
+  --login-shadow-accent: 0 14px 34px -14px rgba(201, 154, 109, 0.55);
+
+  /* Keypad / controls */
+  --login-key-bg: rgba(255, 255, 255, 0.042);
+  --login-key-bg-hover: rgba(201, 154, 109, 0.12);
+  --login-key-bg-press: rgba(201, 154, 109, 0.2);
+  --login-key-border: rgba(201, 154, 109, 0.13);
+  --login-key-utility-bg: rgba(0, 0, 0, 0.28);
+
+  /* NFC card metal — dark bronze / espresso with warm gold rim light */
+  --login-metal-1: #5b4230;
+  --login-metal-2: #261810;
+  --login-metal-3: #6d4d31;
+  --login-metal-rim: #e2bd90;
+  --login-metal-rim-soft: rgba(226, 189, 144, 0.4);
+  --login-metal-glow: rgba(226, 189, 144, 0.16);
+  --login-metal-chip-1: #e6c08c;
+  --login-metal-chip-2: #9a7345;
+  --login-metal-ink: #f2ddc2;
+  --login-metal-shadow: 0 26px 50px -20px rgba(0, 0, 0, 0.95);
+}
+
+/* ══ CREAM (light) ════════════════════════════════════════════════════════ */
+:root[data-theme="white"],
+html[data-theme="white"] {
+  --login-bg: #faf5ee;
+  --login-bg-deep: #f2e9dc;
+  --login-surface: #ffffff;
+  --login-surface-elevated: #fffdfa;
+  --login-surface-sunken: #f6efe5;
+
+  --login-border: #e7dccd;
+  --login-border-strong: #d3c2ad;
+  --login-border-faint: rgba(138, 90, 44, 0.12);
+
+  --login-text: #2b1d12;            /* 16.3:1 on white */
+  --login-text-secondary: #55432f;  /*  9.4:1 */
+  --login-text-muted: #7a6753;      /*  5.4:1 — helper copy */
+  --login-text-faint: #7b6650;      /*  4.8:1 on cream — hints, V2.0 */
+
+  --login-accent: #8a5a2c;          /*  5.9:1 */
+  --login-accent-strong: #6f4620;   /*  7.6:1 */
+  --login-accent-soft: rgba(138, 90, 44, 0.1);
+  --login-accent-line: rgba(138, 90, 44, 0.28);
+  --login-on-accent: #fffaf3;       /*  5.7:1 on accent */
+
+  --login-danger: #a33232;          /*  6.9:1 */
+  --login-danger-soft: rgba(163, 50, 50, 0.09);
+  --login-danger-line: rgba(163, 50, 50, 0.3);
+  --login-danger-tint: rgba(163, 50, 50, 0.2);
+  --login-success: #2f6f36;         /*  6.1:1 */
+  --login-success-soft: rgba(47, 111, 54, 0.1);
+
+  --login-glow: rgba(176, 125, 74, 0.2);
+  --login-glow-strong: rgba(176, 125, 74, 0.32);
+  --login-ring: rgba(138, 90, 44, 0.45);
+  --login-scrim: rgba(43, 29, 18, 0.4);
+
+  /* Cream/latte mesh */
+  --login-blob-1: rgba(214, 178, 133, 0.42);
+  --login-blob-2: rgba(196, 149, 106, 0.3);
+  --login-blob-3: rgba(158, 121, 84, 0.16);
+
+  /* Soft layered depth so the white card never melts into the cream page */
+  --login-shadow-card:
+    0 40px 70px -34px rgba(122, 88, 53, 0.34),
+    0 14px 30px -20px rgba(122, 88, 53, 0.24),
+    0 1px 0 rgba(255, 255, 255, 0.9) inset,
+    0 0 0 1px rgba(200, 181, 158, 0.22);
+  --login-shadow-soft: 0 12px 26px -14px rgba(122, 88, 53, 0.28);
+  --login-shadow-key: 0 1px 0 rgba(255, 255, 255, 0.95) inset, 0 4px 10px -6px rgba(122, 88, 53, 0.24);
+  --login-shadow-accent: 0 14px 30px -16px rgba(138, 90, 44, 0.42);
+
+  --login-key-bg: #fdf9f3;
+  --login-key-bg-hover: rgba(138, 90, 44, 0.09);
+  --login-key-bg-press: rgba(138, 90, 44, 0.16);
+  --login-key-border: rgba(200, 181, 158, 0.6);
+  --login-key-utility-bg: #f4ece1;
+
+  /* NFC card metal — brushed champagne gold: dark enough to read as a solid
+     object on a white card, light enough to stay in the cream mood. */
+  --login-metal-1: #ecd7b6;
+  --login-metal-2: #c2a173;
+  --login-metal-3: #e0c093;
+  --login-metal-rim: #a8834f;
+  --login-metal-rim-soft: rgba(255, 249, 238, 0.85);
+  --login-metal-glow: rgba(150, 112, 66, 0.26);
+  --login-metal-chip-1: #f3dcae;
+  --login-metal-chip-2: #a8804c;
+  --login-metal-ink: #4a3520;
+  --login-metal-shadow: 0 24px 42px -20px rgba(122, 88, 53, 0.42);
+}

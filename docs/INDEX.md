@@ -12,6 +12,7 @@
 - [[Receipt Printing]] - 57mm, 58mm, and 80mm thermal printer support
 - [[Timekeeping System]] - Clock in/out with time adjustment
 - [[Point of Sale]] - Order management and payment processing
+- [[Login Flow]] - Two-step card + PIN sign-in, state machines and tokens
 - [[Admin Dashboard]] - Analytics and system management
 - [[Loyalty Program]] - Points, rewards catalog and missions
 - [[Customer App]] - Flutter rewards & pickup PWA

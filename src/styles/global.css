@@ -1,4 +1,6 @@
 @import './admin-tokens.css';
+@import './login-tokens.css';
+@import './login.css';
 @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Crimson+Pro:ital,wght@0,300;0,400;0,500;0,600;1,400&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap');
 
 @tailwind base;
@@ -47,8 +49,8 @@
 
   --text-primary:   #f0e6d8;
   --text-secondary: #b8a08a;
-  --text-muted:     #8a7058;
-  --text-faint:     #5a4535;
+  --text-muted:     #a88a6e;
+  --text-faint:     #987e65;
   --text-disabled:  #3a2a1e;
 
   --success:        #7abf7a;
@@ -76,8 +78,8 @@
   --color-accent-faint: 58 37 24;
   --color-text-primary: 240 230 216;
   --color-text-secondary: 184 160 138;
-  --color-text-muted: 138 112 88;
-  --color-text-faint: 90 69 53;
+  --color-text-muted: 168 138 110;
+  --color-text-faint: 152 126 101;
   --color-text-disabled: 58 42 30;
   --color-success: 122 191 122;
   --color-success-bg: 26 42 26;
@@ -138,6 +140,8 @@
     font-size: 16px;
     line-height: 1.5;
     letter-spacing: -0.01em;
+    /* Theme switching cross-fades instead of snapping (300ms). */
+    transition: background-color 300ms var(--ease-out), color 300ms var(--ease-out);
   }
 
   ::-webkit-scrollbar { width: 5px; height: 5px; }
@@ -2582,8 +2586,8 @@ html[data-theme="white"] {
 
   --text-primary:   #2a1f15;
   --text-secondary: #5a4a3a;
-  --text-muted:     #8a7a68;
-  --text-faint:     #b0a090;
+  --text-muted:     #726150;
+  --text-faint:     #7c6a58;
   --text-disabled:  #d0c8c0;
 
   --success:        #3a7a3a;
@@ -2619,8 +2623,8 @@ html[data-theme="white"] {
   --color-accent-faint: 232 224 216;
   --color-text-primary: 42 31 21;
   --color-text-secondary: 90 74 58;
-  --color-text-muted: 138 122 104;
-  --color-text-faint: 176 160 144;
+  --color-text-muted: 114 97 80;
+  --color-text-faint: 124 106 88;
   --color-text-disabled: 208 200 192;
   --color-success: 58 122 58;
   --color-success-bg: 232 245 232;
@@ -2654,8 +2658,13 @@ html[data-theme="white"] ::-webkit-scrollbar-thumb:hover,
 
 html[data-theme="white"] .card-glass,
 :root[data-theme="white"] .card-glass {
-  background: rgba(255, 255, 255, 0.7);
-  border-color: rgba(154, 107, 63, 0.1);
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(154, 107, 63, 0.12);
+  box-shadow:
+    0 26px 54px -30px rgba(122, 88, 53, 0.3),
+    0 10px 22px -16px rgba(122, 88, 53, 0.2),
+    0 1px 0 rgba(255, 255, 255, 0.9) inset,
+    0 0 0 1px rgba(200, 181, 158, 0.22);
 }
 
 html[data-theme="white"] .glass-panel,

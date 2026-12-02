@@ -2,29 +2,29 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'legal/legal_documents.dart';
-import 'screens/admin/admin_home_shell.dart';
-import 'screens/home_shell.dart';
+import 'screens/auth_gate.dart';
 import 'screens/legal_screen.dart';
-import 'screens/login_screen.dart';
-import 'services/firebase_auth_service.dart';
 import 'services/pos_api_service.dart';
-import 'services/session_service.dart';
 import 'theme/app_theme.dart';
-import 'widgets/branded_loader.dart';
-import 'widgets/brand_mark.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  unawaited(PosApiService.instance.init());
-  // Paint the app immediately (branded boot splash below) instead of a
-  // white frame, then finish Firebase init off the first frame. The old
-  // WebKit race is still covered: `ensureFirebaseReady()` runs before any
-  // sign-in path can touch Firebase, and every auth entrypoint re-checks
-  // via `_ensureReady()` as a safety net.
+  // Load the native POS session off the first frame — on web this is a no-op
+  // (the session is re-established from Firebase in AuthGate).
+  unawaited(_warmUp());
   runApp(const ErlbrewApp());
+}
+
+Future<void> _warmUp() async {
+  try {
+    await PosApiService.instance.init();
+  } catch (_) {
+    // Storage unavailable — sign-in still works, it just won't pre-fill.
+  }
 }
 
 class ErlbrewApp extends StatefulWidget {
@@ -41,45 +41,14 @@ class ErlbrewApp extends StatefulWidget {
 }
 
 class _ErlbrewAppState extends State<ErlbrewApp> {
-  bool _booted = false;
   bool _cookieNotice = false;
-  /// Non-null when "Keep me signed in" restored the last session at boot —
-  /// the shell the visitor lands in instead of the login screen.
-  Widget? _restoredHome;
 
   static const String _cookieConsentKey = 'erlbrew_cookie_notice_v1';
 
   @override
   void initState() {
     super.initState();
-    unawaited(_boot());
     unawaited(_checkCookieNotice());
-  }
-
-  Future<void> _boot() async {
-    await FirebaseAuthService.instance.ensureFirebaseReady();
-    // "Keep me signed in": restore the last session behind the boot splash.
-    // Any failure (expired token, backend unreachable, Firebase down) just
-    // falls back to the normal login screen.
-    Widget? restored;
-    try {
-      final ok = await SessionService.instance.restore();
-      if (ok) {
-        restored = PosApiService.instance.isStaffLoggedIn
-            ? const AdminHomeShell()
-            : const HomeShell();
-      }
-    } catch (_) {
-      restored = null;
-    }
-    // Whether it succeeded or failed, hand over — the login screen
-    // displays the actionable error when Firebase could not start.
-    if (mounted) {
-      setState(() {
-        _booted = true;
-        _restoredHome = restored;
-      });
-    }
   }
 
   /// Web only: show the cookie / local-storage notice on first visit
@@ -109,73 +78,38 @@ class _ErlbrewAppState extends State<ErlbrewApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Erlbrew Café',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      // Builder: the cookie notice's "Learn more" navigates from the root
-      // Stack, so it must use a context that is BELOW the app's Navigator.
-      // The State's own build context sits above MaterialApp's Navigator
-      // and would make Navigator.of throw (the tap silently does nothing
-      // on web).
-      home: Builder(
-        builder: (navigatorContext) => Stack(
-          children: [
-            _restoredHome ?? const LoginScreen(),
-            // Branded boot splash covering the login form until Firebase is
-            // ready (or has failed) — softly fades out when done. Once
-            // transparent at opacity 0 nothing paints, so it costs nothing.
-            Positioned.fill(
-              child: IgnorePointer(
-                ignoring: _booted,
-                child: AnimatedOpacity(
-                  opacity: _booted ? 0.0 : 1.0,
-                  duration: const Duration(milliseconds: 320),
-                  curve: Curves.easeOut,
-                  child: const _BootSplash(),
+    // The ProviderScope lives here (not in main()) so the whole app — and any
+    // widget test that pumps `ErlbrewApp` directly — always has its providers.
+    return ProviderScope(
+      child: MaterialApp(
+        title: 'Erlbrew Café',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light,
+        // Builder: the cookie notice's "Learn more" navigates from the root
+        // Stack, so it must use a context that is BELOW the app's Navigator.
+        // The State's own build context sits above MaterialApp's Navigator
+        // and would make Navigator.of throw (the tap silently does nothing
+        // on web).
+        home: Builder(
+          builder: (navigatorContext) => Stack(
+            children: [
+              const AuthGate(),
+              // First-visit cookie / storage notice (web only) — sits above
+              // the gate so a slow boot can't keep it hidden.
+              if (_cookieNotice)
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: 16,
+                  child: _CookieNotice(
+                    onAccept: _acceptCookieNotice,
+                    onLearnMore: () =>
+                        LegalScreen.show(navigatorContext, doc: LegalDoc.cookies),
+                  ),
                 ),
-              ),
-            ),
-            // First-visit cookie / storage notice (web only) — shows as
-            // soon as the boot check completes, even while the splash is
-            // still up (it sits above it in the stack, so taps work and a
-            // slow Firebase boot can't keep the notice hidden).
-            if (_cookieNotice)
-              Positioned(
-                left: 16,
-                right: 16,
-                bottom: 16,
-                child: _CookieNotice(
-                  onAccept: _acceptCookieNotice,
-                  onLearnMore: () =>
-                      LegalScreen.show(navigatorContext, doc: LegalDoc.cookies),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _BootSplash extends StatelessWidget {
-  const _BootSplash();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Material(
-      color: AppColors.ivory,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          BrandMark(width: 150),
-          SizedBox(height: 34),
-          ErlbrewLoader(
-            size: 58,
-            label: 'Warming up the café…',
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

@@ -12,11 +12,18 @@ class BrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Decode at roughly the displayed size (× device pixel ratio) instead of
+    // full resolution — the logo is used at 148–172 logical px, so decoding a
+    // 2000px JPEG on every mount is pure memory and GPU churn.
+    final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 2.0;
+    final cacheWidth = (width * dpr).round();
     final logo = Image.asset(
       'assets/images/erlbrew_logo.jpg',
       width: width,
       fit: BoxFit.contain,
-      filterQuality: FilterQuality.high,
+      filterQuality: FilterQuality.medium,
+      cacheWidth: cacheWidth,
+      gaplessPlayback: true,
     );
 
     if (!framed) return logo;

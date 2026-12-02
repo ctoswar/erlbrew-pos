@@ -2,15 +2,19 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/app_models.dart';
 import '../services/firebase_auth_service.dart';
 import '../services/pos_api_service.dart';
 import '../services/session_service.dart';
+import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../utils/username_policy.dart';
+import '../widgets/animated_counter.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/fade_slide_in.dart';
 import '../widgets/lazy_indexed_stack.dart';
+import '../widgets/motion.dart';
 import '../widgets/page_transitions.dart';
 import '../widgets/shimmer.dart';
 import '../widgets/ios_tab_bar.dart';
@@ -20,14 +24,14 @@ import 'notifications_screen.dart';
 import 'pickup_screen.dart';
 import 'rewards_screen.dart';
 
-class HomeShell extends StatefulWidget {
+class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key});
 
   @override
-  State<HomeShell> createState() => _HomeShellState();
+  ConsumerState<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends ConsumerState<HomeShell> {
   int _index = 0;
 
   final _screens = const [
@@ -39,24 +43,16 @@ class _HomeShellState extends State<HomeShell> {
   // ── In-app order notifications (issue #349) ────────────────────────
   // The server writes order events to Firestore users/{uid}/notifications.
   // The shell listens for delivery while the customer is inside the app and
-  // slides a banner down; history lives in NotificationsScreen.
-  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _notifSub;
+  // slides a banner down; history lives in NotificationsScreen. The stream
+  // itself is owned by [notificationsProvider] so the Rewards bell shares the
+  // exact same Firestore listener.
   final Set<String> _seenNotificationIds = <String>{};
   bool _notifsSeeded = false;
   Map<String, dynamic>? _banner;
   Timer? _bannerTimer;
 
   @override
-  void initState() {
-    super.initState();
-    _notifSub = FirebaseAuthService.instance
-        .customerNotificationsStream()
-        .listen(_onNotifications, onError: (_) {});
-  }
-
-  @override
   void dispose() {
-    _notifSub?.cancel();
     _bannerTimer?.cancel();
     super.dispose();
   }
@@ -101,10 +97,22 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
+    // One shared Firestore listener (also feeds the Rewards bell). The first
+    // snapshot only seeds the "already seen" set so history never banners on
+    // launch; arrivals after that slide a banner down.
+    final uid = FirebaseAuthService.instance.currentUserId ?? '';
+    ref.listen<AsyncValue<QuerySnapshot<Map<String, dynamic>>>>(
+      notificationsProvider(uid),
+      (_, next) {
+        final snapshot = next.value;
+        if (snapshot != null) _onNotifications(snapshot);
+      },
+    );
+
     return Scaffold(
       // LazyIndexedStack: a tab is only built the first time you visit it
       // (then kept alive), so opening the app doesn't fire every tab's
-      // network requests at once — plus a soft fade between tabs.
+      // network requests at once — plus a fade-through between tabs.
       body: Stack(
         children: [
           LazyIndexedStack(index: _index, children: _screens),
@@ -138,66 +146,26 @@ class _HomeShellState extends State<HomeShell> {
   }
 }
 
-class _ProfileScreen extends StatefulWidget {
+class _ProfileScreen extends ConsumerStatefulWidget {
   const _ProfileScreen();
 
   @override
-  State<_ProfileScreen> createState() => _ProfileScreenState();
+  ConsumerState<_ProfileScreen> createState() => _ProfileScreenState();
 }
 
-class _ProfileScreenState extends State<_ProfileScreen> {
-  AppUser? _user;
-  String _tier = 'bronze';
-  int _points = 0;
-  List<Map<String, dynamic>> _recentOrders = [];
-  bool _loadingOrders = true;
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    _refreshProfile();
+class _ProfileScreenState extends ConsumerState<_ProfileScreen> {
+  /// Pull-to-refresh: both slices the tab renders, in parallel.
+  Future<void> _refresh() async {
+    await Future.wait([
+      ref.read(rewardsProvider.notifier).refreshNow(),
+      ref.read(pickupOrdersProvider.notifier).refreshNow(),
+    ]);
   }
 
-  Future<void> _refreshProfile() async {
-    setState(() {
-      _error = null;
-      _loadingOrders = true;
-    });
-    try {
-      // All three requests in parallel — the old sequential awaits stacked
-      // their latency, which made the profile tab feel sluggish.
-      final results = await Future.wait<dynamic>([
-        PosApiService.instance.getProfile(),
-        PosApiService.instance.getPoints(),
-        PosApiService.instance.getOrderHistory(limit: 5),
-      ]);
-      if (mounted) {
-        setState(() {
-          _user = results[0] as AppUser;
-          _tier = ((results[1] as Map<String, dynamic>)['tier'] ?? 'bronze')
-              as String;
-          _points =
-              ((results[1] as Map<String, dynamic>)['points'] ?? 0) as int;
-          _recentOrders = results[2] as List<Map<String, dynamic>>;
-          _loadingOrders = false;
-        });
-      }
-    } on PosApiServiceException catch (e) {
-      if (mounted) {
-        setState(() {
-          _error = e.message;
-          _loadingOrders = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _error = 'Unable to load profile';
-          _loadingOrders = false;
-        });
-      }
-    }
+  /// Push an edited profile into the shared snapshot so the Rewards header and
+  /// this tab agree without a refetch.
+  void _applyProfile(AppUser user) {
+    ref.read(rewardsProvider.notifier).applyProfile(user);
   }
 
   String _tierLabel(String tier) {
@@ -265,7 +233,7 @@ class _ProfileScreenState extends State<_ProfileScreen> {
       final updated =
           await PosApiService.instance.updateProfile(name: updatedName);
       if (!mounted) return;
-      setState(() => _user = updated);
+      _applyProfile(updated);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Name updated successfully.')),
       );
@@ -331,7 +299,7 @@ class _ProfileScreenState extends State<_ProfileScreen> {
     try {
       final updated = await PosApiService.instance.updateUsername(candidate);
       if (!mounted) return;
-      setState(() => _user = updated);
+      _applyProfile(updated);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Username updated — welcome, @${updated.username}.'),
@@ -441,11 +409,23 @@ class _ProfileScreenState extends State<_ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final user = _user;
-    if (user == null) {
+    // Shared, kept-alive snapshots: switching back to this tab is instant and
+    // never re-shows a skeleton once data has arrived.
+    final rewards = ref.watch(rewardsProvider);
+    final ordersAsync = ref.watch(pickupOrdersProvider);
+    final snapshot = rewards.value;
+    final user = snapshot?.profile ??
+        PosApiService.instance.currentCustomer;
+    final tier = snapshot?.tier ?? user?.tier ?? 'bronze';
+    final points = snapshot?.points ?? user?.points ?? 0;
+    final recentOrders = (ordersAsync.value ?? const []).take(5).toList();
+    final firstLoad = snapshot == null && user == null;
+
+    if (firstLoad) {
+      final error = rewards.error;
       return Scaffold(
         appBar: AppBar(title: const Text('Profile')),
-        body: _error != null
+        body: error != null
             ? Center(
                 child: Padding(
                   padding: const EdgeInsets.all(24),
@@ -455,10 +435,10 @@ class _ProfileScreenState extends State<_ProfileScreen> {
                       const Icon(Icons.cloud_off_outlined,
                           size: 42, color: AppColors.slateGrey),
                       const SizedBox(height: 12),
-                      Text(_error!, textAlign: TextAlign.center),
+                      Text(error.toString(), textAlign: TextAlign.center),
                       const SizedBox(height: 16),
                       ElevatedButton.icon(
-                        onPressed: _refreshProfile,
+                        onPressed: _refresh,
                         icon: const Icon(Icons.refresh),
                         label: const Text('Retry'),
                       ),
@@ -472,22 +452,31 @@ class _ProfileScreenState extends State<_ProfileScreen> {
       );
     }
 
+    if (user == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Profile')),
+        body: const SafeArea(child: SkeletonProfile()),
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(title: const Text('Profile')),
       body: RefreshIndicator(
-        onRefresh: _refreshProfile,
+        onRefresh: _refresh,
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            CircleAvatar(
-              radius: 36,
-              backgroundColor: AppColors.coffeeBrown,
-              child: Text(
-                user.name.isNotEmpty ? user.name[0].toUpperCase() : '?',
-                style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold),
+            PressableScale(
+              child: CircleAvatar(
+                radius: 36,
+                backgroundColor: AppColors.coffeeBrown,
+                child: Text(
+                  user.name.isNotEmpty ? user.name[0].toUpperCase() : '?',
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 28,
+                      fontWeight: FontWeight.bold),
+                ),
               ),
             ),
             const SizedBox(height: 16),
@@ -520,15 +509,15 @@ class _ProfileScreenState extends State<_ProfileScreen> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: _tierColor(_tier).withValues(alpha: 0.15),
+                        color: _tierColor(tier).withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
-                            color: _tierColor(_tier).withValues(alpha: 0.4)),
+                            color: _tierColor(tier).withValues(alpha: 0.4)),
                       ),
                       child: Text(
-                        _tierLabel(_tier),
+                        _tierLabel(tier),
                         style: TextStyle(
-                          color: _tierColor(_tier),
+                          color: _tierColor(tier),
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
                         ),
@@ -536,9 +525,12 @@ class _ProfileScreenState extends State<_ProfileScreen> {
                     ),
                   ],
                 ),
-                trailing: Text('$_points',
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w700, fontSize: 16)),
+                trailing: AnimatedCounter(
+                  value: points,
+                  animateFromZero: true,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w700, fontSize: 16),
+                ),
               ),
             ),
             const SizedBox(height: 12),
@@ -564,63 +556,9 @@ class _ProfileScreenState extends State<_ProfileScreen> {
             const SizedBox(height: 20),
 
             // Recent Orders
-            if (_recentOrders.isNotEmpty) ...[
-              Text('Recent Orders',
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 10),
-              ..._recentOrders.asMap().entries.map((entry) {
-                final o = entry.value;
-                return FadeSlideIn(
-                    delay: fadeStagger(entry.key),
-                    child: Card(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      child: ListTile(
-                        leading: Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: AppColors.latte,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          alignment: Alignment.center,
-                          child: const Icon(Icons.receipt_long,
-                              size: 18, color: AppColors.coffeeBrown),
-                        ),
-                        title: Text(_orderSummary(o),
-                            style:
-                                const TextStyle(fontWeight: FontWeight.w600)),
-                        subtitle: Text(
-                          _formatOrderDate(o['created_at']),
-                          style: const TextStyle(
-                              color: AppColors.slateGrey, fontSize: 12),
-                        ),
-                        trailing: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(
-                                '₱${_formatAmount((o['total'] as num?)?.toDouble() ?? 0)}',
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w700, fontSize: 13)),
-                            Text('+${o['points_earned'] ?? 0} pts',
-                                style: const TextStyle(
-                                    color: AppColors.matcha, fontSize: 11)),
-                          ],
-                        ),
-                      ),
-                    ));
-              }),
-              const SizedBox(height: 12),
-            ] else if (!_loadingOrders) ...[
-              const EmptyState(
-                icon: Icons.receipt_long_outlined,
-                title: 'No orders yet',
-                subtitle: 'Place a pickup order to start earning points',
-              ),
-            ],
+            ContentCrossfade(
+              child: _recentOrdersSection(recentOrders, ordersAsync.isLoading),
+            ),
 
             // Settings
             Card(
@@ -654,6 +592,11 @@ class _ProfileScreenState extends State<_ProfileScreen> {
                 } catch (_) {
                   // Best effort — POS tokens are already cleared.
                 }
+                // Drop the cached snapshots so the next account never sees
+                // this customer's points/orders.
+                await clearCustomerCaches();
+                ref.invalidate(rewardsProvider);
+                ref.invalidate(pickupOrdersProvider);
                 if (!mounted) return;
                 Navigator.of(context).pushAndRemoveUntil(
                   fadeThrough(const LoginScreen()),
@@ -666,6 +609,74 @@ class _ProfileScreenState extends State<_ProfileScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _recentOrdersSection(
+    List<Map<String, dynamic>> orders,
+    bool loading,
+  ) {
+    if (orders.isEmpty) {
+      if (loading) return const SizedBox(key: ValueKey('orders-loading'));
+      return const EmptyState(
+        key: ValueKey('orders-empty'),
+        icon: Icons.receipt_long_outlined,
+        title: 'No orders yet',
+        subtitle: 'Place a pickup order to start earning points',
+      );
+    }
+    return Column(
+      key: ValueKey('orders-${orders.length}'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Recent Orders',
+            style: Theme.of(context)
+                .textTheme
+                .titleMedium
+                ?.copyWith(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 10),
+        for (final entry in orders.asMap().entries)
+          FadeSlideIn(
+            delay: fadeStagger(entry.key),
+            child: Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                leading: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: AppColors.latte,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  alignment: Alignment.center,
+                  child: const Icon(Icons.receipt_long,
+                      size: 18, color: AppColors.coffeeBrown),
+                ),
+                title: Text(_orderSummary(entry.value),
+                    style: const TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Text(
+                  _formatOrderDate(entry.value['created_at']),
+                  style:
+                      const TextStyle(color: AppColors.slateGrey, fontSize: 12),
+                ),
+                trailing: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                        '₱${_formatAmount((entry.value['total'] as num?)?.toDouble() ?? 0)}',
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w700, fontSize: 13)),
+                    Text('+${entry.value['points_earned'] ?? 0} pts',
+                        style: const TextStyle(
+                            color: AppColors.matcha, fontSize: 11)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        const SizedBox(height: 12),
+      ],
     );
   }
 

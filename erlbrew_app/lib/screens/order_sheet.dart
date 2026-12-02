@@ -5,6 +5,7 @@ import '../services/paymongo_service.dart';
 import '../services/pos_api_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/fade_slide_in.dart';
+import '../widgets/motion.dart';
 import '../widgets/shimmer.dart';
 import '../widgets/luxury_button.dart';
 
@@ -15,6 +16,17 @@ Future<PickupOrder?> showNewOrderSheet(BuildContext context) {
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
+    // Explicit slide-up timing: the default springs in a little too fast on
+    // web and reads as a jump. easeOutCubic over 280ms feels like the sheet
+    // is being pulled up.
+    sheetAnimationStyle: AnimationStyle(
+      duration: MediaQuery.maybeDisableAnimationsOf(context) ?? false
+          ? Duration.zero
+          : const Duration(milliseconds: 280),
+      reverseDuration: const Duration(milliseconds: 200),
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    ),
     builder: (context) => const _NewOrderSheet(),
   );
 }
@@ -380,6 +392,11 @@ class _MenuRows extends StatelessWidget {
         }
         final item = row.item!;
         return FadeSlideIn(
+          delay: fadeStagger(
+            items.indexOf(item),
+            step: const Duration(milliseconds: 40),
+            maxItems: 8,
+          ),
           child: _MenuRow(
             item: item,
             quantity: cart[item] ?? 0,
@@ -460,49 +477,62 @@ class _MenuRow extends StatelessWidget {
                 ),
               ),
               if (!inCart)
-                OutlinedButton(
-                  onPressed: onAdd,
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 34),
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                BounceTap(
+                  child: OutlinedButton(
+                    onPressed: onAdd,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 34),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                    ),
+                    child: const Text('Add'),
                   ),
-                  child: const Text('Add'),
                 )
               else
-                Container(
-                  decoration: BoxDecoration(
-                    color: AppColors.espresso,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.remove, size: 16),
-                        color: AppColors.goldLight,
-                        onPressed: onRemove,
-                        constraints:
-                            const BoxConstraints(minWidth: 32, minHeight: 32),
-                        padding: EdgeInsets.zero,
-                      ),
-                      SizedBox(
-                        width: 20,
-                        child: Text(
-                          '$quantity',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                              color: Colors.white, fontWeight: FontWeight.w700),
+                BounceTap(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: AppColors.espresso,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.remove, size: 16),
+                          color: AppColors.goldLight,
+                          onPressed: onRemove,
+                          constraints:
+                              const BoxConstraints(minWidth: 32, minHeight: 32),
+                          padding: EdgeInsets.zero,
                         ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.add, size: 16),
-                        color: AppColors.goldLight,
-                        onPressed: onAdd,
-                        constraints:
-                            const BoxConstraints(minWidth: 32, minHeight: 32),
-                        padding: EdgeInsets.zero,
-                      ),
-                    ],
+                        SizedBox(
+                          width: 20,
+                          child: AnimatedSwitcher(
+                            duration: motionDuration(
+                              context,
+                              const Duration(milliseconds: 150),
+                            ),
+                            child: Text(
+                              '$quantity',
+                              key: ValueKey(quantity),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.add, size: 16),
+                          color: AppColors.goldLight,
+                          onPressed: onAdd,
+                          constraints:
+                              const BoxConstraints(minWidth: 32, minHeight: 32),
+                          padding: EdgeInsets.zero,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
             ],

@@ -6,6 +6,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 
 import '../firebase_options.dart';
 import '../models/app_models.dart';
+import 'local_cache.dart';
 
 class FirebaseAuthService {
   FirebaseAuthService._();
@@ -68,10 +69,55 @@ class FirebaseAuthService {
       }
       _auth ??= FirebaseAuth.instance;
       _firestore ??= FirebaseFirestore.instance;
+      // Offline persistence: on web it ships enabled by default in recent
+      // SDKs but is not guaranteed, and the browser may have cleared it. Set
+      // it explicitly (before any query runs) so a repeat visit can render
+      // the profile/orders from Firestore's own cache instead of the network.
+      if (kIsWeb) {
+        try {
+          _firestore!.settings = const Settings(persistenceEnabled: true);
+        } catch (_) {
+          // Already configured (hot restart) — nothing to do.
+        }
+      }
     } catch (error) {
       _firebaseInitFailed = true;
     }
     return isReady;
+  }
+
+  /// The first event tells us whether a session was restored from storage.
+  /// Emits null when Firebase is unavailable so callers never hang.
+  Stream<User?> authStateChanges() {
+    final auth = _auth;
+    if (auth == null) return Stream<User?>.value(null);
+    return auth.authStateChanges();
+  }
+
+  /// Cached copy of the customer profile, mirrored on every successful fetch
+  /// so a returning visitor gets real data on the first frame.
+  static const String _profileCacheKey = 'erlbrew_profile_cache_v1';
+
+  Future<void> cacheProfile(AppUser user) async {
+    await LocalCache.writeMap(_profileCacheKey, {
+      'id': user.id,
+      'name': user.name,
+      'username': user.username,
+      'email': user.email,
+      'points': user.points,
+      'tier': user.tier,
+      'total_orders': user.totalOrders,
+      'total_spent': user.totalSpent,
+      'isAdmin': user.isAdmin,
+    });
+  }
+
+  Future<AppUser?> cachedProfile([String? uid]) async {
+    final json = await LocalCache.readMap(_profileCacheKey);
+    if (json == null) return null;
+    final id = json['id']?.toString() ?? '';
+    if (id.isEmpty || (uid != null && id != uid)) return null;
+    return AppUser.fromMap(id, json);
   }
 
   Future<void> _ensureReady() async {
@@ -515,7 +561,15 @@ class FirebaseAuthService {
   /// app read its own user subtree.
   Stream<QuerySnapshot<Map<String, dynamic>>> customerNotificationsStream() {
     final uid = currentUserId ?? FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) {
+    return notificationsStreamFor(uid ?? '');
+  }
+
+  /// Inbox for an explicit uid. Kept separate so a provider can watch one
+  /// stream per signed-in account and share it between the banner and badge.
+  Stream<QuerySnapshot<Map<String, dynamic>>> notificationsStreamFor(
+    String uid,
+  ) {
+    if (uid.isEmpty) {
       // Not signed in (or Firebase was not ready in this environment) —
       // hand back a closed stream so callers can still watch it.
       return const Stream.empty();
@@ -577,6 +631,9 @@ class FirebaseAuthService {
       );
     }
 
-    return AppUser.fromMap(user.uid, userDoc.data() ?? {});
+    final profile = AppUser.fromMap(user.uid, userDoc.data() ?? {});
+    // Mirror to the local cache for the next cold start's first frame.
+    await cacheProfile(profile);
+    return profile;
   }
 }

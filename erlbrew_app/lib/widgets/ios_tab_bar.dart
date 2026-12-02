@@ -1,5 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
 import '../theme/app_theme.dart';
+import 'motion.dart';
 
 class IosTabBarItem {
   final IconData icon;
@@ -29,25 +34,63 @@ class IosTabBar extends StatelessWidget {
         boxShadow: [
           BoxShadow(
             color: AppColors.espresso.withValues(alpha: 0.06),
-            blurRadius: 18,
-            offset: const Offset(0, -6),
+            blurRadius: 12,
+            offset: const Offset(0, -4),
           ),
         ],
       ),
       child: SafeArea(
         top: false,
         minimum: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-        child: Row(
-          children: [
-            for (var i = 0; i < items.length; i++)
-              Expanded(
-                child: _IosTab(
-                  item: items[i],
-                  selected: selectedIndex == i,
-                  onTap: () => onSelected(i),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final itemWidth = items.isEmpty
+                ? constraints.maxWidth
+                : constraints.maxWidth / items.length;
+            return Stack(
+              children: [
+                // One pill that slides between tabs instead of a background
+                // that pops on and off each item.
+                AnimatedPositioned(
+                  duration: motionDuration(
+                    context,
+                    const Duration(milliseconds: 260),
+                  ),
+                  curve: Curves.easeOutCubic,
+                  left: itemWidth * selectedIndex + 3,
+                  width: itemWidth - 6,
+                  top: 6,
+                  bottom: 6,
+                  child: const DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: AppColors.mist,
+                      borderRadius: BorderRadius.all(Radius.circular(18)),
+                      border: Border.fromBorderSide(
+                        BorderSide(color: Color(0x2E4F806A)),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-          ],
+                Row(
+                  children: [
+                    for (var i = 0; i < items.length; i++)
+                      Expanded(
+                        child: _IosTab(
+                          item: items[i],
+                          selected: selectedIndex == i,
+                          onTap: () {
+                            if (selectedIndex != i) {
+                              unawaited(HapticFeedback.selectionClick());
+                            }
+                            onSelected(i);
+                          },
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -74,35 +117,44 @@ class _IosTab extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(18),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-          margin: const EdgeInsets.symmetric(horizontal: 3),
-          padding: const EdgeInsets.symmetric(vertical: 7),
-          decoration: BoxDecoration(
-            color: selected ? AppColors.mist : Colors.transparent,
-            borderRadius: BorderRadius.circular(18),
-            border: selected
-                ? Border.all(color: AppColors.matcha.withValues(alpha: 0.18))
-                : null,
-          ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 3),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                item.icon,
-                size: 21,
-                color: selected ? AppColors.matchaDark : AppColors.slateGrey,
+              TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: selected ? 1 : 0),
+                duration: motionDuration(
+                  context,
+                  const Duration(milliseconds: 200),
+                ),
+                curve: Curves.easeOutCubic,
+                builder: (context, t, _) => Icon(
+                  item.icon,
+                  size: 21 + t * 1.5,
+                  color: Color.lerp(
+                    AppColors.slateGrey,
+                    AppColors.matchaDark,
+                    t,
+                  ),
+                ),
               ),
               const SizedBox(height: 3),
-              Text(
-                item.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              AnimatedDefaultTextStyle(
+                duration: motionDuration(
+                  context,
+                  const Duration(milliseconds: 200),
+                ),
+                curve: Curves.easeOutCubic,
                 style: TextStyle(
                   color: selected ? AppColors.matchaDark : AppColors.slateGrey,
                   fontSize: 10.5,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+                child: Text(
+                  item.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],

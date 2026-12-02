@@ -5,6 +5,13 @@ import '../models/app_models.dart';
 import 'firebase_auth_service.dart';
 import 'pos_api_service.dart';
 
+/// Which shell the restored session belongs to.
+class RestoredSession {
+  const RestoredSession({required this.isAdmin});
+
+  final bool isAdmin;
+}
+
 /// "Keep me signed in" session persistence.
 ///
 /// Firebase Auth already keeps its own session in the platform's storage;
@@ -55,14 +62,23 @@ class SessionService {
     }
   }
 
-  /// Restore the last session at boot. Returns true when the login screen
-  /// should be skipped — the caller then picks the shell via
-  /// [PosApiService.isStaffLoggedIn].
-  Future<bool> restore() async {
+  /// Restore the last session at boot. Returns null when the login screen
+  /// should be shown, otherwise which shell to open.
+  Future<RestoredSession?> restore() async {
     final prefs = await SharedPreferences.getInstance();
     final keep = prefs.getBool(_rememberKey) == true;
     final roleHint = prefs.getString(_roleKey);
     final firebase = FirebaseAuthService.instance;
+
+    // Make the last-known profile available immediately: the splash decides
+    // the destination from it and the Rewards header can greet by name
+    // without waiting for the network.
+    try {
+      final cached = await firebase.cachedProfile();
+      if (cached != null) PosApiService.instance.seedCustomer(cached);
+    } catch (_) {
+      // Cache is optional.
+    }
 
     // Make sure the POS client has loaded whatever this platform persists
     // (native secure storage; no-op on web).
@@ -86,7 +102,7 @@ class SessionService {
       } catch (_) {
         // Memory-only on web — nothing to clear if this failed.
       }
-      return false;
+      return null;
     }
 
     // Firebase-backed restore: exchange a fresh ID token for a POS session
@@ -96,10 +112,11 @@ class SessionService {
       try {
         profile = await firebase.getSignedInUserProfile();
       } catch (_) {
-        // Firestore reachability hiccup — the remembered role is good enough.
+        // Firestore reachability hiccup — the cached/remembered role is fine.
+        profile = await firebase.cachedProfile();
       }
       final isAdmin = profile?.isAdmin ?? roleHint == 'admin';
-      if (profile == null && roleHint == null) return false;
+      if (profile == null && roleHint == null) return null;
 
       final idToken = await firebase.getIdToken();
       if (idToken != null && idToken.isNotEmpty) {
@@ -109,21 +126,22 @@ class SessionService {
           final customer =
               await PosApiService.instance.firebaseCustomerLogin(idToken);
           MockData.currentUser = customer;
+          await firebase.cacheProfile(customer);
         }
-        return true;
+        return RestoredSession(isAdmin: isAdmin);
       }
     } catch (_) {
       // Expired / revoked token, backend unreachable, Firebase down — fall
       // through and let the visitor sign in manually.
-      return false;
+      return null;
     }
 
     // Legacy reminder: non-Firebase customer accounts persist their POS
     // token in secure storage (native only), so restore that too.
     if (!kIsWeb && PosApiService.instance.isLoggedIn) {
       MockData.currentUser = PosApiService.instance.currentCustomer;
-      return true;
+      return const RestoredSession(isAdmin: false);
     }
-    return false;
+    return null;
   }
 }

@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/app_models.dart';
+import 'local_cache.dart';
 
 /// HTTP client for the POS backend API.
 /// Handles authentication, token storage, and all API calls.
@@ -34,6 +35,11 @@ class PosApiService {
   AppUser? get currentCustomer => _currentCustomer;
   bool get isLoggedIn => _token != null && _currentCustomer != null;
   bool get isStaffLoggedIn => _staffToken != null;
+
+  /// Puts a cached profile into memory before the POS session is restored, so
+  /// the UI can greet the customer by name on the first frame instead of
+  /// showing a placeholder. Replaced by the server copy a moment later.
+  void seedCustomer(AppUser user) => _currentCustomer = user;
 
   /// HTTP headers with customer auth token
   Map<String, String> get _headers => {
@@ -72,6 +78,9 @@ class PosApiService {
   Future<void> _saveSession(String token, AppUser customer) async {
     _token = token;
     _currentCustomer = customer;
+    // Cache the profile on every platform (web included) so the next cold
+    // start paints the real name/points immediately.
+    await LocalCache.writeMap('erlbrew_profile_cache_v1', _customerToJson(customer));
     if (kIsWeb) return;
     final prefs = await SharedPreferences.getInstance();
     await _secureStorage.write(key: 'pos_token', value: token);
@@ -90,6 +99,15 @@ class PosApiService {
         'totalSpent': customer.totalSpent,
         'isAdmin': customer.isAdmin,
       };
+
+  /// Keep the in-memory customer and the on-disk profile cache in step.
+  Future<void> _rememberCustomer(AppUser customer) async {
+    _currentCustomer = customer;
+    await LocalCache.writeMap(
+      'erlbrew_profile_cache_v1',
+      _customerToJson(customer),
+    );
+  }
 
   /// Clear saved customer session
   Future<void> logout() async {
@@ -265,7 +283,7 @@ class PosApiService {
     ));
     final data = _handleResponse(response);
     final customer = AppUser.fromMap(data['id'].toString(), data);
-    _currentCustomer = customer;
+    await _rememberCustomer(customer);
     // Update saved customer data
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
@@ -285,7 +303,7 @@ class PosApiService {
     ));
     final data = _handleResponse(response);
     final customer = AppUser.fromMap(data['id'].toString(), data);
-    _currentCustomer = customer;
+    await _rememberCustomer(customer);
     return customer;
   }
 
@@ -299,7 +317,7 @@ class PosApiService {
     ));
     final data = _handleResponse(response);
     final customer = AppUser.fromMap(data['id'].toString(), data);
-    _currentCustomer = customer;
+    await _rememberCustomer(customer);
     // Keep the cached session profile in sync so the username survives
     // an app restart without a network round-trip.
     final prefs = await SharedPreferences.getInstance();

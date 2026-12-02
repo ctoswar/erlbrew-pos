@@ -1,6 +1,7 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+
+import '../widgets/page_transitions.dart';
 
 /// Erlbrew Café brand palette — warm, editorial and deliberately restrained.
 class AppColors {
@@ -251,11 +252,15 @@ class AppTheme {
       ),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
-          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.windows: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.linux: CupertinoPageTransitionsBuilder(),
+          // Every push uses a Material shared-axis transition (the outgoing
+          // screen slides away while the incoming one slides in) rather than a
+          // platform-specific slide, so web and native match.
+          TargetPlatform.android: SharedAxisPageTransitionsBuilder(),
+          TargetPlatform.iOS: SharedAxisPageTransitionsBuilder(),
+          TargetPlatform.macOS: SharedAxisPageTransitionsBuilder(),
+          TargetPlatform.windows: SharedAxisPageTransitionsBuilder(),
+          TargetPlatform.linux: SharedAxisPageTransitionsBuilder(),
+          TargetPlatform.fuchsia: SharedAxisPageTransitionsBuilder(),
         },
       ),
     );

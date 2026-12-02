@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../theme/app_theme.dart';
+import 'motion.dart';
 
 /// A richer primary action button than the default ElevatedButton —
 /// dark onyx-to-espresso gradient, a gold hairline border, letter-spaced
@@ -31,7 +35,12 @@ class _LuxuryButtonState extends State<LuxuryButton> {
 
   void _setPressed(bool v) {
     if (_disabled) return;
-    setState(() => _pressed = v);
+    if (v) {
+      // Tactile confirmation on press — the same cue the rest of the app
+      // gives on selection.
+      unawaited(HapticFeedback.selectionClick());
+    }
+    setState(() => _pressed = v && !reduceMotion(context));
   }
 
   @override
@@ -43,8 +52,8 @@ class _LuxuryButtonState extends State<LuxuryButton> {
       onTap: _disabled ? null : widget.onPressed,
       child: AnimatedScale(
         scale: _pressed ? 0.97 : 1,
-        duration: const Duration(milliseconds: 120),
-        curve: Curves.easeOut,
+        duration: motionDuration(context, const Duration(milliseconds: 120)),
+        curve: Curves.easeOutCubic,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
           height: 56,

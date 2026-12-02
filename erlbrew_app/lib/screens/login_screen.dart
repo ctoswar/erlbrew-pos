@@ -11,7 +11,7 @@ import '../widgets/brand_mark.dart';
 import '../widgets/fade_slide_in.dart';
 import '../widgets/luxury_button.dart';
 import '../widgets/page_transitions.dart';
-import 'admin/admin_home_shell.dart';
+import 'admin/admin_home_shell.dart' deferred as admin_shell;
 import 'home_shell.dart';
 import 'signup_screen.dart';
 
@@ -361,12 +361,7 @@ class _LoginScreenState extends State<LoginScreen> {
       }
 
       if (!mounted) return;
-
-      Navigator.of(context).pushReplacement(
-        fadeThrough(
-          _isAdmin ? const AdminHomeShell() : const HomeShell(),
-        ),
-      );
+      await _openShell();
     } on PosApiServiceException catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -411,6 +406,21 @@ class _LoginScreenState extends State<LoginScreen> {
         setState(() => _loading = false);
       }
     }
+  }
+
+  /// Opens the shell that matches the signed-in role. The staff/admin bundle
+  /// (QR scanner, reports, charts) is a deferred library, so customers never
+  /// download it and staff pay for it once, on first staff sign-in.
+  Future<void> _openShell() async {
+    if (!_isAdmin) {
+      Navigator.of(context).pushReplacement(fadeThrough(const HomeShell()));
+      return;
+    }
+    await admin_shell.loadLibrary();
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(
+      fadeThrough(admin_shell.AdminHomeShell()),
+    );
   }
 
   /// Google sign-in for both the customer and staff tabs. The Firebase user
@@ -458,11 +468,7 @@ class _LoginScreenState extends State<LoginScreen> {
       }
 
       if (!mounted) return;
-      Navigator.of(context).pushReplacement(
-        fadeThrough(
-          _isAdmin ? const AdminHomeShell() : const HomeShell(),
-        ),
-      );
+      await _openShell();
     } on FirebaseAuthException catch (error) {
       if (!mounted) return;
       final message = switch (error.code) {

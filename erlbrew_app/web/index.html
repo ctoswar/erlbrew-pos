@@ -1,36 +1,25 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
-  -->
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="description" content="Erlbrew Café — rewards, mobile order and pickup.">
+  <meta name="theme-color" content="#F8F5F0">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="erlbrew_app">
+  <meta name="apple-mobile-web-app-title" content="Erlbrew Café">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>erlbrew_app</title>
+  <title>Erlbrew Café</title>
   <link rel="manifest" href="manifest.json">
+
   <style>
     html,
     body {
@@ -38,6 +27,7 @@
       height: 100%;
       margin: 0;
       overflow: hidden;
+      background: #F8F5F0;
     }
 
     flt-glass-pane {
@@ -45,17 +35,85 @@
       width: 100%;
       height: 100%;
     }
+
+    /* Pre-Flutter splash: paints before main.dart even parses, so the browser
+       never shows a blank page while the engine boots. It is removed on the
+       `flutter-first-frame` event (and as a safety net after 10s). */
+    #splash {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+      background: #F8F5F0;
+      font-family: Georgia, 'Times New Roman', serif;
+      transition: opacity 240ms ease-out;
+      z-index: 9999;
+    }
+
+    #splash.is-hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #splash img {
+      width: 148px;
+      height: 148px;
+      object-fit: contain;
+      border-radius: 24px;
+    }
+
+    #splash .ring {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 2px solid rgba(193, 122, 67, 0.25);
+      border-top-color: #C17A43;
+      animation: splash-spin 900ms linear infinite;
+    }
+
+    #splash .label {
+      color: #8A7A6D;
+      font-size: 12.5px;
+      letter-spacing: 0.4px;
+    }
+
+    @keyframes splash-spin {
+      to { transform: rotate(360deg); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #splash .ring { animation: none; }
+      #splash { transition: none; }
+    }
   </style>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
+  <div id="splash" role="status" aria-label="Loading Erlbrew Café">
+    <img src="assets/assets/images/erlbrew_logo.jpg" alt="Erlbrew Café" onerror="this.style.display='none'">
+    <div class="ring"></div>
+    <div class="label">Warming up the café…</div>
+  </div>
 
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
+  <script>
+    (function () {
+      var splash = document.getElementById('splash');
+      var done = false;
+      function hide() {
+        if (done || !splash) return;
+        done = true;
+        splash.classList.add('is-hidden');
+        window.setTimeout(function () { splash && splash.remove(); }, 260);
+      }
+      window.addEventListener('flutter-first-frame', hide);
+      // Safety net: if the engine fails to report its first frame (very slow
+      // network, blocked service worker), don't trap the user behind a splash.
+      window.setTimeout(hide, 10000);
+    })();
+  </script>
+
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

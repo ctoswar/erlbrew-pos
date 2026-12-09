@@ -31,9 +31,25 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
+  flutter_launcher_icons: ^0.14.4
+
+flutter_launcher_icons:
+  image_path: assets/images/logo.png
+  android: true
+  ios: true
+  web:
+    generate: true
+    image_path: assets/images/logo.png
+    background_color: "#0F0D0B"
+    theme_color: "#D4A857"
+  windows:
+    generate: true
+    image_path: assets/images/logo.png
+    icon_size: 256
 
 flutter:
   uses-material-design: true
   assets:
+    - assets/images/logo.png
     - assets/images/erlbrew_logo.jpg
     - assets/icons/

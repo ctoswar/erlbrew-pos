@@ -182,6 +182,7 @@ class _AdminScanScreenState extends State<AdminScanScreen>
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Scan Customer'),
@@ -209,7 +210,10 @@ class _AdminScanScreenState extends State<AdminScanScreen>
           // Dim overlay with a viewfinder cutout
           IgnorePointer(
             child: Container(
-              decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.35)),
+              decoration: BoxDecoration(
+                color:
+                    Theme.of(context).colorScheme.scrim.withValues(alpha: 0.35),
+              ),
               child: Center(
                 child: SizedBox(
                   width: 240,
@@ -238,14 +242,14 @@ class _AdminScanScreenState extends State<AdminScanScreen>
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
                               colors: [
-                                AppColors.gold.withValues(alpha: 0),
-                                AppColors.gold,
-                                AppColors.gold.withValues(alpha: 0),
+                                palette.accent.withValues(alpha: 0),
+                                palette.accent,
+                                palette.accent.withValues(alpha: 0),
                               ],
                             ),
                             boxShadow: [
                               BoxShadow(
-                                color: AppColors.gold.withValues(alpha: 0.6),
+                                color: palette.accent.withValues(alpha: 0.6),
                                 blurRadius: 6,
                               ),
                             ],
@@ -267,12 +271,18 @@ class _AdminScanScreenState extends State<AdminScanScreen>
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.55),
+                  color: Theme.of(context)
+                      .colorScheme
+                      .scrim
+                      .withValues(alpha: 0.55),
                   borderRadius: BorderRadius.circular(20),
                 ),
-                child: const Text(
+                child: Text(
                   'Point the camera at the customer\'s QR code',
-                  style: TextStyle(color: Colors.white, fontSize: 13),
+                  style: TextStyle(
+                    color: palette.onDarkSurface,
+                    fontSize: 13,
+                  ),
                 ),
               ),
             ),
@@ -294,9 +304,10 @@ class _CameraErrorView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final permissionDenied = error.errorCode.name == 'permissionDenied';
     return Container(
-      color: AppColors.onyx,
+      color: palette.surface,
       alignment: Alignment.center,
       padding: const EdgeInsets.all(28),
       child: ConstrainedBox(
@@ -304,17 +315,23 @@ class _CameraErrorView extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
           decoration: BoxDecoration(
-            color: AppColors.espresso,
+            color: palette.raisedSurface,
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: AppColors.gold.withValues(alpha: 0.45)),
-            boxShadow: [AppColors.goldGlow],
+            border: Border.all(color: palette.accent.withValues(alpha: 0.45)),
+            boxShadow: [
+              BoxShadow(
+                color: palette.accent.withValues(alpha: 0.18),
+                blurRadius: 30,
+                spreadRadius: 2,
+              ),
+            ],
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
+              Icon(
                 Icons.no_photography_outlined,
-                color: AppColors.goldLight,
+                color: palette.accent,
                 size: 48,
               ),
               const SizedBox(height: 16),
@@ -324,7 +341,7 @@ class _CameraErrorView extends StatelessWidget {
                     : 'Camera unavailable',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: Colors.white,
+                      color: palette.ink,
                     ),
               ),
               const SizedBox(height: 8),
@@ -335,8 +352,8 @@ class _CameraErrorView extends StatelessWidget {
                         ? 'This device does not have a supported camera.'
                         : 'Close other camera apps and tap Try again. Error: ${error.errorCode.name}.',
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Colors.white70,
+                style: TextStyle(
+                  color: palette.mutedInk,
                   height: 1.45,
                 ),
               ),
@@ -346,8 +363,8 @@ class _CameraErrorView extends StatelessWidget {
                 icon: const Icon(Icons.refresh),
                 label: const Text('Try again'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.gold,
-                  foregroundColor: AppColors.onyx,
+                  backgroundColor: palette.accentStrong,
+                  foregroundColor: palette.onAccent,
                 ),
               ),
             ],
@@ -364,6 +381,7 @@ class _ScannerCorner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final accent = context.palette.accent;
     final isTop = alignment.y < 0;
     final isLeft = alignment.x < 0;
     return Align(
@@ -373,18 +391,13 @@ class _ScannerCorner extends StatelessWidget {
         height: 32,
         decoration: BoxDecoration(
           border: Border(
-            top: isTop
-                ? const BorderSide(color: AppColors.gold, width: 3)
-                : BorderSide.none,
-            bottom: !isTop
-                ? const BorderSide(color: AppColors.gold, width: 3)
-                : BorderSide.none,
-            left: isLeft
-                ? const BorderSide(color: AppColors.gold, width: 3)
-                : BorderSide.none,
-            right: !isLeft
-                ? const BorderSide(color: AppColors.gold, width: 3)
-                : BorderSide.none,
+            top: isTop ? BorderSide(color: accent, width: 3) : BorderSide.none,
+            bottom:
+                !isTop ? BorderSide(color: accent, width: 3) : BorderSide.none,
+            left:
+                isLeft ? BorderSide(color: accent, width: 3) : BorderSide.none,
+            right:
+                !isLeft ? BorderSide(color: accent, width: 3) : BorderSide.none,
           ),
           borderRadius: BorderRadius.only(
             topLeft: isTop && isLeft ? const Radius.circular(16) : Radius.zero,
@@ -510,14 +523,15 @@ class _AwardSheetState extends State<_AwardSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final c = widget.customer;
     return Padding(
       padding:
           EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: Container(
         padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
-        decoration: const BoxDecoration(
-          color: Colors.white,
+        decoration: BoxDecoration(
+          color: palette.raisedSurface,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
         child: Column(
@@ -530,7 +544,7 @@ class _AwardSheetState extends State<_AwardSheet> {
                 height: 4,
                 margin: const EdgeInsets.only(bottom: 16),
                 decoration: BoxDecoration(
-                  color: AppColors.latte,
+                  color: palette.accentSoft,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -539,10 +553,12 @@ class _AwardSheetState extends State<_AwardSheet> {
               Row(
                 children: [
                   CircleAvatar(
-                    backgroundColor: AppColors.coffeeBrown,
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     child: Text(
                       c.name.isNotEmpty ? c.name[0].toUpperCase() : '?',
-                      style: const TextStyle(color: Colors.white),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onPrimary,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -554,17 +570,21 @@ class _AwardSheetState extends State<_AwardSheet> {
                             style:
                                 const TextStyle(fontWeight: FontWeight.w700)),
                         Text('${c.points} pts',
-                            style: const TextStyle(
-                                color: AppColors.slateGrey, fontSize: 12.5)),
+                            style: TextStyle(
+                                color: palette.mutedInk, fontSize: 12.5)),
                       ],
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 20),
-              const Text('Points to award',
-                  style: TextStyle(
-                      fontWeight: FontWeight.w600, color: AppColors.espresso)),
+              Text(
+                'Points to award',
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: palette.ink,
+                ),
+              ),
               const SizedBox(height: 10),
               Wrap(
                 spacing: 10,
@@ -573,11 +593,11 @@ class _AwardSheetState extends State<_AwardSheet> {
                           label: Text('+$v'),
                           selected: !_usingCustom && _pointsToAdd == v,
                           onSelected: (_) => _selectOption(v),
-                          selectedColor: AppColors.matcha,
+                          selectedColor: palette.positive,
                           labelStyle: TextStyle(
                             color: !_usingCustom && _pointsToAdd == v
-                                ? Colors.white
-                                : AppColors.espresso,
+                                ? palette.onDarkSurface
+                                : palette.ink,
                             fontWeight: FontWeight.w700,
                           ),
                         ))
@@ -618,8 +638,11 @@ class _AwardSheetState extends State<_AwardSheet> {
                 curve: Curves.elasticOut,
                 builder: (context, t, child) =>
                     Transform.scale(scale: t, child: child),
-                child: const Icon(Icons.check_circle,
-                    color: AppColors.success, size: 48),
+                child: Icon(
+                  Icons.check_circle,
+                  color: palette.positive,
+                  size: 48,
+                ),
               ),
               const SizedBox(height: 12),
               Text('Awarded to ${c.name}',
@@ -627,7 +650,7 @@ class _AwardSheetState extends State<_AwardSheet> {
                   textAlign: TextAlign.center),
               const SizedBox(height: 6),
               Text('New balance: ${c.points} pts',
-                  style: const TextStyle(color: AppColors.slateGrey),
+                  style: TextStyle(color: palette.mutedInk),
                   textAlign: TextAlign.center),
               const SizedBox(height: 20),
               ElevatedButton(

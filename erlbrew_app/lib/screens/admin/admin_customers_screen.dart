@@ -167,7 +167,7 @@ class _AdminCustomersScreenState extends State<AdminCustomersScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Text(
                 'Unable to load customers: $_error',
-                style: const TextStyle(color: AppColors.error),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
                 textAlign: TextAlign.center,
               ),
             ),
@@ -211,13 +211,18 @@ class _AdminCustomersScreenState extends State<AdminCustomersScreen> {
                                           const EdgeInsets.symmetric(
                                               horizontal: 14, vertical: 6),
                                       leading: CircleAvatar(
-                                        backgroundColor: AppColors.coffeeBrown,
+                                        backgroundColor: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
                                         child: Text(
                                           c.name.isNotEmpty
                                               ? c.name[0].toUpperCase()
                                               : '?',
-                                          style: const TextStyle(
-                                              color: Colors.white),
+                                          style: TextStyle(
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .onPrimary,
+                                          ),
                                         ),
                                       ),
                                       title: Text(c.name,
@@ -227,13 +232,17 @@ class _AdminCustomersScreenState extends State<AdminCustomersScreen> {
                                           c.username.isNotEmpty
                                               ? '@${c.username} · ${c.email}'
                                               : c.email,
-                                          style: const TextStyle(
-                                              color: AppColors.slateGrey,
+                                          style: TextStyle(
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .onSurfaceVariant,
                                               fontSize: 12.5)),
                                       trailing: Text('${c.points} pts',
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                               fontWeight: FontWeight.w700,
-                                              color: AppColors.matchaDark)),
+                                              color: Theme.of(context)
+                                                  .extension<AppPalette>()!
+                                                  .positive)),
                                       onTap: () => _adjustPoints(c),
                                     ),
                                   ),

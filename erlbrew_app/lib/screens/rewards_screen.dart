@@ -9,6 +9,7 @@ import '../services/firebase_auth_service.dart';
 import '../services/pos_api_service.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
+import '../utils/mission_icons.dart';
 import '../utils/reward_icons.dart';
 import '../widgets/animated_counter.dart';
 import '../widgets/empty_state.dart';
@@ -153,7 +154,8 @@ class _RewardsScreenState extends ConsumerState<RewardsScreen> {
             if (error != null) ...[
               FadeSlideIn(
                 delay: const Duration(milliseconds: 70),
-                child: _InlineError(message: error.toString(), onRetry: _refresh),
+                child:
+                    _InlineError(message: error.toString(), onRetry: _refresh),
               ),
               const SizedBox(height: 14),
             ],
@@ -235,13 +237,15 @@ class _RewardsScreenState extends ConsumerState<RewardsScreen> {
             ),
             const SizedBox(height: 12),
             if (data.rewards.isEmpty)
-              const Card(
+              Card(
                 child: Padding(
                   padding: EdgeInsets.all(16),
                   child: Center(
                     child: Text(
                       'No rewards available yet',
-                      style: TextStyle(color: AppColors.slateGrey),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 ),
@@ -289,16 +293,15 @@ class _RewardsScreenState extends ConsumerState<RewardsScreen> {
   // ── Rows & cards ────────────────────────────────────────────────────
 
   Widget _missionCard(Map<String, dynamic> mission) {
+    final palette = context.palette;
     final target = (mission['target'] as num?)?.toInt() ?? 0;
     final progress = (mission['progress'] as num?)?.toInt() ?? 0;
     final reward = (mission['points_reward'] as num?)?.toInt() ?? 0;
     final claimed = mission['claimed'] == true;
     final complete = target > 0 && progress >= target;
-    final emoji = mission['emoji']?.toString() ?? '🎯';
     final title = mission['title']?.toString() ?? '';
     final description = mission['description']?.toString() ?? '';
-    final isClaiming =
-        _claimingMissionId == (mission['id'] as num?)?.toInt();
+    final isClaiming = _claimingMissionId == (mission['id'] as num?)?.toInt();
 
     return Card(
       child: Opacity(
@@ -318,15 +321,9 @@ class _RewardsScreenState extends ConsumerState<RewardsScreen> {
               children: [
                 Row(
                   children: [
-                    Container(
-                      width: 46,
-                      height: 46,
-                      decoration: BoxDecoration(
-                        color: AppColors.gold.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(emoji, style: const TextStyle(fontSize: 22)),
+                    MissionIcon(
+                      iconKey: mission['iconKey']?.toString(),
+                      title: title,
                     ),
                     const SizedBox(width: 14),
                     Expanded(
@@ -335,14 +332,17 @@ class _RewardsScreenState extends ConsumerState<RewardsScreen> {
                         children: [
                           Text(
                             title,
-                            style: const TextStyle(fontWeight: FontWeight.w700),
+                            style: TextStyle(
+                              color: palette.ink,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                           if (description.isNotEmpty) ...[
                             const SizedBox(height: 2),
                             Text(
                               description,
-                              style: const TextStyle(
-                                color: AppColors.slateGrey,
+                              style: TextStyle(
+                                color: palette.mutedInk,
                                 fontSize: 12.5,
                               ),
                             ),
@@ -356,20 +356,20 @@ class _RewardsScreenState extends ConsumerState<RewardsScreen> {
                                   child: LinearProgressIndicator(
                                     value: value,
                                     minHeight: 6,
-                                    backgroundColor: AppColors.slateGrey
+                                    backgroundColor: palette.mutedInk
                                         .withValues(alpha: 0.15),
                                     color: complete
-                                        ? AppColors.gold
-                                        : AppColors.matchaDark,
+                                        ? palette.accentStrong
+                                        : palette.positive,
                                   ),
                                 ),
                               ),
                               const SizedBox(width: 10),
                               Text(
                                 '$progress / $target ${_missionRepeatLabel(mission['repeat_interval']?.toString())}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11,
-                                  color: AppColors.slateGrey,
+                                  color: palette.mutedInk,
                                 ),
                               ),
                             ],
@@ -381,13 +381,13 @@ class _RewardsScreenState extends ConsumerState<RewardsScreen> {
                 ),
                 const SizedBox(height: 10),
                 if (claimed)
-                  const Row(
+                  Row(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
                       Icon(
                         Icons.check_circle_outline,
                         size: 15,
-                        color: AppColors.matchaDark,
+                        color: palette.positive,
                       ),
                       SizedBox(width: 5),
                       Text(
@@ -395,7 +395,7 @@ class _RewardsScreenState extends ConsumerState<RewardsScreen> {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.matchaDark,
+                          color: palette.positive,
                         ),
                       ),
                     ],
@@ -407,9 +407,10 @@ class _RewardsScreenState extends ConsumerState<RewardsScreen> {
                     child: PressableScale(
                       child: FilledButton(
                         style: FilledButton.styleFrom(
-                          backgroundColor:
-                              complete ? AppColors.gold : AppColors.slateGrey,
-                          foregroundColor: Colors.white,
+                          backgroundColor: complete
+                              ? palette.accentStrong
+                              : palette.mutedInk,
+                          foregroundColor: palette.onAccent,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10),
                           ),
@@ -418,12 +419,12 @@ class _RewardsScreenState extends ConsumerState<RewardsScreen> {
                             ? () => _claimMission(mission)
                             : null,
                         child: isClaiming
-                            ? const SizedBox(
+                            ? SizedBox(
                                 width: 16,
                                 height: 16,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: Colors.white,
+                                  color: palette.onAccent,
                                 ),
                               )
                             : Text(
@@ -447,10 +448,12 @@ class _RewardsScreenState extends ConsumerState<RewardsScreen> {
   }
 
   Widget _historyRow(Map<String, dynamic> item) {
-    final points = item['points'] ?? 0;
-    final type = item['type'] ?? 'earned';
+    final palette = context.palette;
+    final points = item['points'] is num
+        ? (item['points'] as num).toInt()
+        : int.tryParse(item['points']?.toString() ?? '') ?? 0;
     final notes = item['notes'] ?? '';
-    final earned = type == 'earned';
+    final earned = points >= 0;
     return Card(
       child: ListTile(
         leading: Container(
@@ -458,13 +461,13 @@ class _RewardsScreenState extends ConsumerState<RewardsScreen> {
           height: 40,
           decoration: BoxDecoration(
             color: earned
-                ? AppColors.matchaDark.withValues(alpha: 0.15)
-                : AppColors.error.withValues(alpha: 0.1),
+                ? palette.positive.withValues(alpha: 0.15)
+                : palette.negative.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(10),
           ),
           child: Icon(
             earned ? Icons.add_circle_outline : Icons.remove_circle_outline,
-            color: earned ? AppColors.matchaDark : AppColors.error,
+            color: earned ? palette.positive : palette.negative,
             size: 20,
           ),
         ),
@@ -476,14 +479,14 @@ class _RewardsScreenState extends ConsumerState<RewardsScreen> {
         ),
         subtitle: Text(
           _formatTimestamp(item['created_at']),
-          style: const TextStyle(fontSize: 11, color: AppColors.slateGrey),
+          style: TextStyle(fontSize: 11, color: palette.mutedInk),
         ),
         trailing: Text(
           '${points > 0 ? '+' : ''}$points pts',
           style: TextStyle(
             fontWeight: FontWeight.w700,
             fontSize: 13,
-            color: earned ? AppColors.matchaDark : AppColors.error,
+            color: earned ? palette.positive : palette.negative,
           ),
         ),
       ),
@@ -491,6 +494,7 @@ class _RewardsScreenState extends ConsumerState<RewardsScreen> {
   }
 
   Widget _rewardCard(Map<String, dynamic> item, int balance) {
+    final palette = context.palette;
     final pointsCost = (item['points_cost'] as num?)?.toInt() ?? 0;
     final affordable = balance >= pointsCost;
     return Card(
@@ -502,7 +506,7 @@ class _RewardsScreenState extends ConsumerState<RewardsScreen> {
               width: 46,
               height: 46,
               decoration: BoxDecoration(
-                color: AppColors.latte,
+                color: palette.accentSoft,
                 borderRadius: BorderRadius.circular(14),
               ),
               alignment: Alignment.center,
@@ -525,8 +529,8 @@ class _RewardsScreenState extends ConsumerState<RewardsScreen> {
                   const SizedBox(height: 2),
                   Text(
                     item['description'] ?? '',
-                    style: const TextStyle(
-                      color: AppColors.slateGrey,
+                    style: TextStyle(
+                      color: palette.mutedInk,
                       fontSize: 12.5,
                     ),
                   ),
@@ -536,13 +540,15 @@ class _RewardsScreenState extends ConsumerState<RewardsScreen> {
             const SizedBox(width: 10),
             AnimatedOpacity(
               opacity: affordable && !_redeeming ? 1 : 0.45,
-              duration: motionDuration(context, const Duration(milliseconds: 200)),
+              duration:
+                  motionDuration(context, const Duration(milliseconds: 200)),
               child: PressableScale(
                 child: FilledButton(
                   style: FilledButton.styleFrom(
                     backgroundColor:
-                        affordable ? AppColors.espresso : AppColors.slateGrey,
-                    foregroundColor: AppColors.goldLight,
+                        affordable ? palette.ink : palette.mutedInk,
+                    foregroundColor:
+                        affordable ? palette.accent : palette.raisedSurface,
                     minimumSize: const Size(0, 36),
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                     shape: RoundedRectangleBorder(
@@ -552,12 +558,12 @@ class _RewardsScreenState extends ConsumerState<RewardsScreen> {
                   onPressed:
                       affordable && !_redeeming ? () => _redeem(item) : null,
                   child: _redeeming
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 16,
                           height: 16,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: Colors.white,
+                            color: palette.raisedSurface,
                           ),
                         )
                       : Text(
@@ -577,13 +583,14 @@ class _RewardsScreenState extends ConsumerState<RewardsScreen> {
   }
 
   Widget _redemptionRow(Map<String, dynamic> item) {
+    final palette = context.palette;
     return Card(
       child: ListTile(
         leading: Container(
           width: 40,
           height: 40,
           decoration: BoxDecoration(
-            color: AppColors.gold.withValues(alpha: 0.12),
+            color: palette.accent.withValues(alpha: 0.12),
             borderRadius: BorderRadius.circular(10),
           ),
           alignment: Alignment.center,
@@ -601,14 +608,14 @@ class _RewardsScreenState extends ConsumerState<RewardsScreen> {
         ),
         subtitle: Text(
           _formatTimestamp(item['created_at']),
-          style: const TextStyle(fontSize: 11, color: AppColors.slateGrey),
+          style: TextStyle(fontSize: 11, color: palette.mutedInk),
         ),
         trailing: Text(
           '-${item['points_spent'] ?? 0} pts',
-          style: const TextStyle(
+          style: TextStyle(
             fontWeight: FontWeight.w700,
             fontSize: 13,
-            color: AppColors.error,
+            color: palette.negative,
           ),
         ),
       ),
@@ -660,7 +667,8 @@ class _RewardsScreenState extends ConsumerState<RewardsScreen> {
           tween: Tween(begin: 0, end: 1),
           duration: motionDuration(context, const Duration(milliseconds: 320)),
           curve: Curves.easeOutBack,
-          builder: (context, t, child) => Transform.scale(scale: t, child: child),
+          builder: (context, t, child) =>
+              Transform.scale(scale: t, child: child),
           child: AlertDialog(
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
@@ -722,7 +730,12 @@ class _RewardsScreenState extends ConsumerState<RewardsScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Redeem', style: TextStyle(color: AppColors.gold)),
+            child: Text(
+              'Redeem',
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.secondary,
+              ),
+            ),
           ),
         ],
       ),
@@ -750,7 +763,8 @@ class _RewardsScreenState extends ConsumerState<RewardsScreen> {
           tween: Tween(begin: 0, end: 1),
           duration: motionDuration(context, const Duration(milliseconds: 320)),
           curve: Curves.easeOutBack,
-          builder: (context, t, child) => Transform.scale(scale: t, child: child),
+          builder: (context, t, child) =>
+              Transform.scale(scale: t, child: child),
           child: AlertDialog(
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
@@ -806,6 +820,7 @@ class _PointsHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(24),
@@ -816,10 +831,10 @@ class _PointsHeader extends StatelessWidget {
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: AppColors.gold.withValues(alpha: 0.35)),
+        border: Border.all(color: palette.accent.withValues(alpha: 0.35)),
         boxShadow: [
           BoxShadow(
-            color: AppColors.espresso.withValues(alpha: 0.32),
+            color: palette.ink.withValues(alpha: 0.32),
             blurRadius: 24,
             offset: const Offset(0, 12),
           ),
@@ -833,10 +848,15 @@ class _PointsHeader extends StatelessWidget {
             children: [
               Flexible(
                 child: Text(
-                  displayName.isEmpty ? 'Welcome back 👋' : 'Hi, $displayName 👋',
+                  displayName.isEmpty
+                      ? 'Welcome back 👋'
+                      : 'Hi, $displayName 👋',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white70, fontSize: 14),
+                  style: TextStyle(
+                    color: palette.onDarkSurface.withValues(alpha: 0.8),
+                    fontSize: 14,
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -866,8 +886,8 @@ class _PointsHeader extends StatelessWidget {
             children: [
               AnimatedCounter(
                 value: points,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: palette.onDarkSurface,
                   fontSize: 42,
                   fontWeight: FontWeight.bold,
                   height: 1,
@@ -877,24 +897,30 @@ class _PointsHeader extends StatelessWidget {
               Text(
                 'points',
                 style: TextStyle(
-                  color: AppColors.goldLight.withValues(alpha: 0.85),
+                  color: palette.accent.withValues(alpha: 0.85),
                   fontSize: 16,
                 ),
               ),
             ],
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'Keep ordering to unlock more rewards',
-            style: TextStyle(color: Colors.white54, fontSize: 12),
+            style: TextStyle(
+              color: palette.onDarkSurface.withValues(alpha: 0.55),
+              fontSize: 12,
+            ),
           ),
           const SizedBox(height: 14),
-          Container(height: 1, color: Colors.white.withValues(alpha: 0.12)),
+          Container(
+            height: 1,
+            color: palette.onDarkSurface.withValues(alpha: 0.12),
+          ),
           const SizedBox(height: 10),
           Text(
             'ERLBREW MEMBER',
             style: TextStyle(
-              color: AppColors.goldLight.withValues(alpha: 0.6),
+              color: palette.accent.withValues(alpha: 0.6),
               fontSize: 10.5,
               fontWeight: FontWeight.w600,
               letterSpacing: 2.4,
@@ -930,22 +956,23 @@ class _InlineError extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.error.withValues(alpha: 0.08),
+        color: palette.negative.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.error.withValues(alpha: 0.25)),
+        border: Border.all(color: palette.negative.withValues(alpha: 0.25)),
       ),
       child: Row(
         children: [
-          const Icon(Icons.error_outline, color: AppColors.error, size: 20),
+          Icon(Icons.error_outline, color: palette.negative, size: 20),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(color: AppColors.error, fontSize: 13),
+              style: TextStyle(color: palette.negative, fontSize: 13),
             ),
           ),
           TextButton(onPressed: onRetry, child: const Text('Retry')),
@@ -969,10 +996,10 @@ class _ErrorState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
+            Icon(
               Icons.cloud_off_outlined,
               size: 42,
-              color: AppColors.slateGrey,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
             const SizedBox(height: 12),
             Text(message, textAlign: TextAlign.center),
@@ -997,6 +1024,7 @@ class RewardsNotificationBell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final palette = context.palette;
     final uid = FirebaseAuthService.instance.currentUserId ?? '';
     final docs = ref.watch(notificationsProvider(uid)).value?.docs ??
         const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
@@ -1013,16 +1041,16 @@ class RewardsNotificationBell extends ConsumerWidget {
               right: -2,
               child: Container(
                 padding: const EdgeInsets.all(3),
-                decoration: const BoxDecoration(
-                  color: AppColors.gold,
+                decoration: BoxDecoration(
+                  color: palette.accent,
                   shape: BoxShape.circle,
                 ),
                 constraints: const BoxConstraints(minWidth: 14, minHeight: 14),
                 child: Text(
                   unread > 9 ? '9+' : '$unread',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: palette.onAccent,
                     fontSize: 8,
                     fontWeight: FontWeight.w700,
                   ),

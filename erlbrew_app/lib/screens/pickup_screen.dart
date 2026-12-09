@@ -111,18 +111,19 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
     }
   }
 
-  Color _statusColor(PickupStatus s) {
+  Color _statusColor(PickupStatus s, BuildContext context) {
+    final palette = context.palette;
     switch (s) {
       case PickupStatus.pending:
-        return AppColors.gold;
+        return palette.accentStrong;
       case PickupStatus.preparing:
-        return AppColors.gold;
+        return palette.accentStrong;
       case PickupStatus.ready:
-        return AppColors.matcha;
+        return palette.positive;
       case PickupStatus.completed:
-        return AppColors.slateGrey;
+        return palette.mutedInk;
       case PickupStatus.cancelled:
-        return AppColors.error;
+        return palette.negative;
     }
   }
 
@@ -213,6 +214,7 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
                         ),
                         statusColor: _statusColor(
                           _statusFromServer(o['status'] ?? ''),
+                          context,
                         ),
                       ),
                     );
@@ -227,7 +229,7 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'pickup-new-order',
         onPressed: _openNewOrder,
-        backgroundColor: AppColors.coffeeBrown,
+        backgroundColor: Theme.of(context).colorScheme.primary,
         icon: const Icon(Icons.add),
         label: const Text('New Order'),
       ),
@@ -265,6 +267,7 @@ class _PickupCardState extends State<_PickupCard> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final order = widget.order;
     return FadeSlideIn(
       delay: fadeStagger(widget.index),
@@ -282,14 +285,14 @@ class _PickupCardState extends State<_PickupCard> {
                     width: 36,
                     height: 36,
                     decoration: BoxDecoration(
-                      color: AppColors.latte,
+                      color: palette.accentSoft,
                       borderRadius: BorderRadius.circular(10),
                     ),
                     alignment: Alignment.center,
-                    child: const Icon(
+                    child: Icon(
                       Icons.receipt_long,
                       size: 18,
-                      color: AppColors.coffeeBrown,
+                      color: Theme.of(context).colorScheme.primary,
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -330,8 +333,8 @@ class _PickupCardState extends State<_PickupCard> {
               Text(
                 'Placed ${widget.placedAtLabel}'
                 '${order.total != null && order.total! > 0 ? ' · ₱${widget.totalLabel}' : ''}',
-                style: const TextStyle(
-                  color: AppColors.slateGrey,
+                style: TextStyle(
+                  color: palette.mutedInk,
                   fontSize: 12.5,
                 ),
               ),
@@ -341,18 +344,18 @@ class _PickupCardState extends State<_PickupCard> {
                 '${order.paymentStatus == PickupPaymentStatus.pending ? ' · Awaiting confirmation' : ''}'
                 '${order.paymentStatus == PickupPaymentStatus.failed ? ' · Failed' : ''}'
                 '${order.paymentStatus == PickupPaymentStatus.cancelled ? ' · Cancelled' : ''}',
-                style: const TextStyle(
-                  color: AppColors.coffeeBrown,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.primary,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
               ),
               if (_status == PickupStatus.pending) ...[
                 const SizedBox(height: 12),
-                const Text(
+                Text(
                   'Complete payment in the checkout window. We will start preparing your order after PayMongo confirms it.',
                   style: TextStyle(
-                    color: AppColors.slateGrey,
+                    color: palette.mutedInk,
                     fontSize: 12,
                   ),
                 ),
@@ -398,8 +401,11 @@ class _PickupError extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.cloud_off_outlined,
-                size: 42, color: AppColors.slateGrey),
+            Icon(
+              Icons.cloud_off_outlined,
+              size: 42,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
             const SizedBox(height: 12),
             Text(
               'We could not load your pickup orders.',

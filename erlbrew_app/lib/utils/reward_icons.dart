@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_theme.dart';
-
 /// Resolves the Flutter built-in icon for a reward from its category or name
 /// (case-insensitive contains-match). The rewards API has no dedicated
 /// category field yet, so [description] is matched too — e.g. "Free Matcha
@@ -35,7 +33,9 @@ IconData? rewardIconFor({
   ].whereType<String>().join(' ').toLowerCase();
 
   if (text.contains('matcha')) return Icons.emoji_food_beverage;
-  if (text.contains('cold brew') || text.contains('coldbrew') || text.contains('iced')) {
+  if (text.contains('cold brew') ||
+      text.contains('coldbrew') ||
+      text.contains('iced')) {
     return Icons.local_drink;
   }
   if (text.contains('pastry') ||
@@ -72,10 +72,15 @@ Widget rewardIconVisual({
     description: description,
     iconKey: iconKey,
   );
-  if (icon != null) {
-    return Icon(icon, size: iconSize, color: AppColors.gold);
-  }
-  return Text(emoji ?? '🎁', style: TextStyle(fontSize: emojiFontSize));
+  return Builder(
+    builder: (context) => icon != null
+        ? Icon(
+            icon,
+            size: iconSize,
+            color: Theme.of(context).colorScheme.secondary,
+          )
+        : Text(emoji ?? '🎁', style: TextStyle(fontSize: emojiFontSize)),
+  );
 }
 
 /// One choice in the reward editor's icon dropdown.
@@ -98,10 +103,12 @@ class RewardIconChoice {
 const List<RewardIconChoice> rewardIconChoices = [
   RewardIconChoice(
       key: '', label: 'Auto (from name)', icon: Icons.auto_awesome),
-  RewardIconChoice(key: 'latte', label: 'Latte / Coffee', icon: Icons.local_cafe),
+  RewardIconChoice(
+      key: 'latte', label: 'Latte / Coffee', icon: Icons.local_cafe),
   RewardIconChoice(
       key: 'matcha', label: 'Matcha', icon: Icons.emoji_food_beverage),
-  RewardIconChoice(key: 'coldbrew', label: 'Cold Brew', icon: Icons.local_drink),
+  RewardIconChoice(
+      key: 'coldbrew', label: 'Cold Brew', icon: Icons.local_drink),
   RewardIconChoice(key: 'pastry', label: 'Pastry', icon: Icons.bakery_dining),
 ];
 
@@ -117,6 +124,13 @@ RewardIconChoice rewardIconChoiceFromKey(String? key) {
 
 /// Small preview widget for a [RewardIconChoice], used by the editor's
 /// dropdown items and selected value row.
-Widget rewardIconChoicePreview(RewardIconChoice choice, {double iconSize = 22}) {
-  return Icon(choice.icon, size: iconSize, color: AppColors.gold);
+Widget rewardIconChoicePreview(RewardIconChoice choice,
+    {double iconSize = 22}) {
+  return Builder(
+    builder: (context) => Icon(
+      choice.icon,
+      size: iconSize,
+      color: Theme.of(context).colorScheme.secondary,
+    ),
+  );
 }

@@ -78,6 +78,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _handleForgotPassword() async {
+    final palette = context.palette;
     final controller =
         TextEditingController(text: _emailController.text.trim());
 
@@ -92,10 +93,16 @@ class _LoginScreenState extends State<LoginScreen> {
             duration: const Duration(milliseconds: 220),
             padding: const EdgeInsets.fromLTRB(22, 20, 22, 18),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: palette.raisedSurface,
               borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: AppColors.hairline, width: 1.2),
-              boxShadow: [AppColors.softShadow],
+              border: Border.all(color: palette.outline, width: 1.2),
+              boxShadow: [
+                BoxShadow(
+                  color: palette.ink.withValues(alpha: 0.08),
+                  blurRadius: 28,
+                  offset: const Offset(0, 14),
+                ),
+              ],
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -105,13 +112,13 @@ class _LoginScreenState extends State<LoginScreen> {
                   children: [
                     Container(
                       padding: const EdgeInsets.all(10),
-                      decoration: const BoxDecoration(
-                        color: AppColors.cream,
+                      decoration: BoxDecoration(
+                        color: palette.accentSoft,
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.lock_reset_rounded,
-                        color: AppColors.gold,
+                        color: palette.accentStrong,
                         size: 22,
                       ),
                     ),
@@ -125,10 +132,10 @@ class _LoginScreenState extends State<LoginScreen> {
                   ],
                 ),
                 const SizedBox(height: 18),
-                const Text(
+                Text(
                   'Enter your email address and we will send you a secure reset link.',
                   style: TextStyle(
-                    color: AppColors.slateGrey,
+                    color: palette.mutedInk,
                     fontSize: 14,
                     height: 1.5,
                   ),
@@ -142,19 +149,19 @@ class _LoginScreenState extends State<LoginScreen> {
                     labelText: 'Email',
                     hintText: 'you@example.com',
                     filled: true,
-                    fillColor: AppColors.cream,
+                    fillColor: palette.raisedSurface,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: AppColors.hairline),
+                      borderSide: BorderSide(color: palette.outline),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: AppColors.hairline),
+                      borderSide: BorderSide(color: palette.outline),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
                       borderSide:
-                          const BorderSide(color: AppColors.gold, width: 1.5),
+                          BorderSide(color: palette.accentStrong, width: 1.5),
                     ),
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: 14,
@@ -169,7 +176,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     TextButton(
                       onPressed: () => Navigator.of(dialogContext).pop(),
                       style: TextButton.styleFrom(
-                        foregroundColor: AppColors.espresso,
+                        foregroundColor: palette.ink,
                       ),
                       child: const Text('Cancel'),
                     ),
@@ -181,8 +188,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         await _sendPasswordResetEmail(email);
                       },
                       style: TextButton.styleFrom(
-                        backgroundColor: AppColors.onyx,
-                        foregroundColor: AppColors.goldLight,
+                        backgroundColor: palette.ink,
+                        foregroundColor: palette.accent,
                         padding: const EdgeInsets.symmetric(
                             horizontal: 18, vertical: 10),
                         shape: RoundedRectangleBorder(
@@ -258,14 +265,17 @@ class _LoginScreenState extends State<LoginScreen> {
                 onChanged: _loading
                     ? null
                     : (v) => setState(() => _keepSignedIn = v ?? false),
-                activeColor: AppColors.gold,
+                activeColor: Theme.of(context).colorScheme.secondary,
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
             ),
             const SizedBox(width: 6),
-            const Text(
+            Text(
               'Keep me signed in',
-              style: TextStyle(color: AppColors.slateGrey, fontSize: 13),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 13,
+              ),
             ),
           ],
         ),
@@ -517,8 +527,9 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Scaffold(
-      backgroundColor: AppColors.ivory,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         bottom: false,
         child: SingleChildScrollView(
@@ -536,10 +547,16 @@ class _LoginScreenState extends State<LoginScreen> {
                         margin: const EdgeInsets.symmetric(horizontal: 22),
                         padding: const EdgeInsets.fromLTRB(24, 26, 24, 24),
                         decoration: BoxDecoration(
-                          color: AppColors.cream,
+                          color: palette.raisedSurface,
                           borderRadius: BorderRadius.circular(30),
-                          border: Border.all(color: AppColors.hairline),
-                          boxShadow: [AppColors.softShadow],
+                          border: Border.all(color: palette.outline),
+                          boxShadow: [
+                            BoxShadow(
+                              color: palette.ink.withValues(alpha: 0.08),
+                              blurRadius: 28,
+                              offset: const Offset(0, 14),
+                            ),
+                          ],
                         ),
                         child: Form(
                           key: _formKey,
@@ -558,8 +575,10 @@ class _LoginScreenState extends State<LoginScreen> {
                                     ? 'Manage orders, rewards, and customers'
                                     : 'Log in to track your points and pickups',
                                 textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                    color: AppColors.slateGrey, fontSize: 13.5),
+                                style: TextStyle(
+                                  color: palette.mutedInk,
+                                  fontSize: 13.5,
+                                ),
                               ),
                               const SizedBox(height: 24),
                               _RoleToggle(
@@ -633,17 +652,20 @@ class _LoginScreenState extends State<LoginScreen> {
                                   children: [
                                     TextButton(
                                       onPressed: _handleResendVerification,
-                                      child: const Text(
+                                      child: Text(
                                         'Resend verification',
                                         style: TextStyle(
-                                            color: AppColors.matchaDark),
+                                          color: palette.positive,
+                                        ),
                                       ),
                                     ),
                                     TextButton(
                                       onPressed: _handleForgotPassword,
-                                      child: const Text(
+                                      child: Text(
                                         'Forgot password?',
-                                        style: TextStyle(color: AppColors.gold),
+                                        style: TextStyle(
+                                          color: palette.accentStrong,
+                                        ),
                                       ),
                                     ),
                                   ],
@@ -655,10 +677,10 @@ class _LoginScreenState extends State<LoginScreen> {
                                 onPressed: _handleLogin,
                               ),
                               const SizedBox(height: 16),
-                              const Row(
+                              Row(
                                 children: [
                                   Expanded(
-                                    child: Divider(color: AppColors.hairline),
+                                    child: Divider(color: palette.outline),
                                   ),
                                   Padding(
                                     padding:
@@ -666,13 +688,13 @@ class _LoginScreenState extends State<LoginScreen> {
                                     child: Text(
                                       'or',
                                       style: TextStyle(
-                                        color: AppColors.slateGrey,
+                                        color: palette.mutedInk,
                                         fontSize: 12,
                                       ),
                                     ),
                                   ),
                                   Expanded(
-                                    child: Divider(color: AppColors.hairline),
+                                    child: Divider(color: palette.outline),
                                   ),
                                 ],
                               ),
@@ -688,10 +710,13 @@ class _LoginScreenState extends State<LoginScreen> {
                                 Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    const Text("Don't have an account?",
-                                        style: TextStyle(
-                                            color: AppColors.slateGrey,
-                                            fontSize: 13.5)),
+                                    Text(
+                                      "Don't have an account?",
+                                      style: TextStyle(
+                                        color: palette.mutedInk,
+                                        fontSize: 13.5,
+                                      ),
+                                    ),
                                     TextButton(
                                       onPressed: () {
                                         Navigator.of(context).push(
@@ -700,10 +725,13 @@ class _LoginScreenState extends State<LoginScreen> {
                                                   const SignupScreen()),
                                         );
                                       },
-                                      child: const Text('Sign Up',
-                                          style: TextStyle(
-                                              color: AppColors.gold,
-                                              fontWeight: FontWeight.w700)),
+                                      child: Text(
+                                        'Sign Up',
+                                        style: TextStyle(
+                                          color: palette.accentStrong,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -731,6 +759,7 @@ class _HeroPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.only(top: 34, bottom: 66),
@@ -742,7 +771,7 @@ class _HeroPanel extends StatelessWidget {
         ),
         boxShadow: [
           BoxShadow(
-            color: AppColors.espresso.withValues(alpha: 0.16),
+            color: palette.ink.withValues(alpha: 0.16),
             blurRadius: 28,
             offset: const Offset(0, 12),
           ),
@@ -761,8 +790,8 @@ class _HeroPanel extends StatelessWidget {
             child: Text(
               isAdmin ? 'STAFF PORTAL' : 'REWARDS & PICKUP',
               key: ValueKey(isAdmin),
-              style: const TextStyle(
-                color: AppColors.goldLight,
+              style: TextStyle(
+                color: palette.accent,
                 fontWeight: FontWeight.w600,
                 fontSize: 11.5,
                 letterSpacing: 3.2,
@@ -774,8 +803,8 @@ class _HeroPanel extends StatelessWidget {
             isAdmin
                 ? 'A calm command center for the café team.'
                 : 'Good coffee, better rituals.',
-            style: const TextStyle(
-              color: Colors.white60,
+            style: TextStyle(
+              color: palette.onDarkSurface.withValues(alpha: 0.7),
               fontSize: 13,
               letterSpacing: 0.2,
             ),
@@ -796,12 +825,13 @@ class _RoleToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: AppColors.ivory,
+        color: palette.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.hairline),
+        border: Border.all(color: palette.outline),
       ),
       child: Row(
         children: [
@@ -842,6 +872,7 @@ class _RoleOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
@@ -855,7 +886,7 @@ class _RoleOption extends StatelessWidget {
           boxShadow: selected
               ? [
                   BoxShadow(
-                    color: AppColors.espresso.withValues(alpha: 0.25),
+                    color: palette.ink.withValues(alpha: 0.25),
                     blurRadius: 10,
                     offset: const Offset(0, 4),
                   ),
@@ -867,8 +898,7 @@ class _RoleOption extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(icon,
-                size: 15,
-                color: selected ? AppColors.goldLight : AppColors.slateGrey),
+                size: 15, color: selected ? palette.accent : palette.mutedInk),
             const SizedBox(width: 6),
             Text(
               label,
@@ -876,7 +906,7 @@ class _RoleOption extends StatelessWidget {
                 fontWeight: FontWeight.w700,
                 fontSize: 12.5,
                 letterSpacing: 0.3,
-                color: selected ? AppColors.goldLight : AppColors.slateGrey,
+                color: selected ? palette.accent : palette.mutedInk,
               ),
             ),
           ],
@@ -896,12 +926,13 @@ class _GoogleSignInButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return OutlinedButton(
       onPressed: onPressed,
       style: OutlinedButton.styleFrom(
-        foregroundColor: AppColors.espresso,
-        backgroundColor: Colors.white,
-        side: const BorderSide(color: AppColors.hairline),
+        foregroundColor: palette.ink,
+        backgroundColor: palette.raisedSurface,
+        side: BorderSide(color: palette.outline),
         padding: const EdgeInsets.symmetric(vertical: 13),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
@@ -914,7 +945,7 @@ class _GoogleSignInButton extends StatelessWidget {
           const SizedBox(width: 10),
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontWeight: FontWeight.w700,
               fontSize: 13.5,
             ),

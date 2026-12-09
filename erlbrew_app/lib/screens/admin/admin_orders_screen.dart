@@ -69,14 +69,17 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
         _ => s,
       };
 
-  Color _color(String s) => switch (s.toLowerCase()) {
-        'pending' => AppColors.gold,
-        'preparing' => AppColors.gold,
-        'ready' => AppColors.matcha,
-        'completed' => AppColors.slateGrey,
-        'voided' || 'refunded' => AppColors.error,
-        _ => AppColors.slateGrey,
-      };
+  Color _color(String s, BuildContext context) {
+    final palette = context.palette;
+    return switch (s.toLowerCase()) {
+      'pending' => palette.accentStrong,
+      'preparing' => palette.accentStrong,
+      'ready' => palette.positive,
+      'completed' => palette.mutedInk,
+      'voided' || 'refunded' => palette.negative,
+      _ => palette.mutedInk,
+    };
+  }
 
   IconData _icon(String s) => switch (s.toLowerCase()) {
         'pending' => Icons.hourglass_empty,
@@ -169,7 +172,7 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
                         child: _FilterChip(
                           label: _label(s),
                           selected: _filter == s,
-                          color: _color(s),
+                          color: _color(s, context),
                           onTap: () => setState(() => _filter = s),
                         ),
                       )),
@@ -182,7 +185,7 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Text(
                 'Unable to load orders: $_error',
-                style: const TextStyle(color: AppColors.error),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
                 textAlign: TextAlign.center,
               ),
             ),
@@ -203,10 +206,14 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
                               SizedBox(
                                   height:
                                       MediaQuery.of(context).size.height * 0.2),
-                              const Center(
+                              Center(
                                 child: Text(
                                   'No orders in this filter',
-                                  style: TextStyle(color: AppColors.slateGrey),
+                                  style: TextStyle(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                  ),
                                 ),
                               ),
                             ],
@@ -235,14 +242,14 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
                                             width: 42,
                                             height: 42,
                                             decoration: BoxDecoration(
-                                              color: _color(status)
+                                              color: _color(status, context)
                                                   .withValues(alpha: 0.15),
                                               borderRadius:
                                                   BorderRadius.circular(12),
                                             ),
                                             alignment: Alignment.center,
                                             child: Icon(_icon(status),
-                                                color: _color(status),
+                                                color: _color(status, context),
                                                 size: 20),
                                           ),
                                           const SizedBox(width: 14),
@@ -264,10 +271,12 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
                                                     Text(
                                                       _formatTime(
                                                           order['created_at']),
-                                                      style: const TextStyle(
+                                                      style: TextStyle(
                                                           fontSize: 12,
-                                                          color: AppColors
-                                                              .slateGrey),
+                                                          color: Theme.of(
+                                                                  context)
+                                                              .colorScheme
+                                                              .onSurfaceVariant),
                                                     ),
                                                   ],
                                                 ),
@@ -276,17 +285,21 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
                                                     order['customer_name']
                                                             ?.toString() ??
                                                         'Walk-in',
-                                                    style: const TextStyle(
-                                                        color: AppColors
-                                                            .coffeeBrown,
-                                                        fontWeight:
-                                                            FontWeight.w600,
-                                                        fontSize: 13)),
+                                                    style:
+                                                        TextStyle(
+                                                            color: Theme.of(
+                                                                    context)
+                                                                .colorScheme
+                                                                .primary,
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                            fontSize: 13)),
                                                 const SizedBox(height: 2),
                                                 Text(_itemSummary(order),
-                                                    style: const TextStyle(
-                                                        color:
-                                                            AppColors.slateGrey,
+                                                    style: TextStyle(
+                                                        color: Theme.of(context)
+                                                            .colorScheme
+                                                            .onSurfaceVariant,
                                                         fontSize: 13)),
                                                 const SizedBox(height: 12),
                                                 if (status == 'preparing' ||
@@ -297,8 +310,9 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
                                                       style: FilledButton
                                                           .styleFrom(
                                                         backgroundColor:
-                                                            AppColors
-                                                                .coffeeBrown,
+                                                            Theme.of(context)
+                                                                .colorScheme
+                                                                .primary,
                                                         minimumSize:
                                                             const Size(0, 40),
                                                         shape:
@@ -320,16 +334,16 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
                                                 else
                                                   Row(
                                                     children: [
-                                                      const Icon(
-                                                          Icons.check_circle,
+                                                      Icon(Icons.check_circle,
                                                           size: 16,
-                                                          color: AppColors
-                                                              .success),
+                                                          color: context.palette
+                                                              .positive),
                                                       const SizedBox(width: 6),
                                                       Text(_label(status),
-                                                          style: const TextStyle(
-                                                              color: AppColors
-                                                                  .success,
+                                                          style: TextStyle(
+                                                              color: context
+                                                                  .palette
+                                                                  .positive,
                                                               fontWeight:
                                                                   FontWeight
                                                                       .w600,
@@ -370,24 +384,25 @@ class _FilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final chipColor = color ?? AppColors.coffeeBrown;
+    final palette = context.palette;
+    final chipColor = color ?? Theme.of(context).colorScheme.primary;
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? chipColor : Colors.white,
+          color: selected ? chipColor : palette.raisedSurface,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: selected ? chipColor : AppColors.latte,
+            color: selected ? chipColor : palette.accentSoft,
           ),
         ),
         alignment: Alignment.center,
         child: Text(
           label,
           style: TextStyle(
-            color: selected ? Colors.white : AppColors.slateGrey,
+            color: selected ? palette.onDarkSurface : palette.mutedInk,
             fontSize: 12,
             fontWeight: FontWeight.w600,
           ),

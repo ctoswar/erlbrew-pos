@@ -163,9 +163,10 @@ class _NewOrderSheetState extends State<_NewOrderSheet> {
       maxChildSize: 0.95,
       expand: false,
       builder: (context, scrollController) {
+        final palette = context.palette;
         return Container(
-          decoration: const BoxDecoration(
-            color: AppColors.ivory,
+          decoration: BoxDecoration(
+            color: palette.surface,
             borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
           ),
           child: Column(
@@ -175,7 +176,7 @@ class _NewOrderSheetState extends State<_NewOrderSheet> {
                 width: 44,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: AppColors.hairline,
+                  color: palette.outline,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -199,9 +200,11 @@ class _NewOrderSheetState extends State<_NewOrderSheet> {
                 child: _loadingMenu
                     ? _MenuSkeleton()
                     : _menuItems.isEmpty
-                        ? const Center(
-                            child: Text('No menu items available',
-                                style: TextStyle(color: AppColors.slateGrey)),
+                        ? Center(
+                            child: Text(
+                              'No menu items available',
+                              style: TextStyle(color: palette.mutedInk),
+                            ),
                           )
                         : _MenuRows(
                             controller: scrollController,
@@ -234,10 +237,15 @@ class _NewOrderSheetState extends State<_NewOrderSheet> {
                     14 + MediaQuery.of(context).padding.bottom,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.white,
-                    border: const Border(
-                        top: BorderSide(color: AppColors.hairline)),
-                    boxShadow: [AppColors.softShadow],
+                    color: palette.raisedSurface,
+                    border: Border(top: BorderSide(color: palette.outline)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: palette.ink.withValues(alpha: 0.08),
+                        blurRadius: 28,
+                        offset: const Offset(0, 14),
+                      ),
+                    ],
                   ),
                   child: SafeArea(
                     top: false,
@@ -283,9 +291,8 @@ class _NewOrderSheetState extends State<_NewOrderSheet> {
                                 children: [
                                   Text(
                                     '$_totalItems item${_totalItems == 1 ? '' : 's'}',
-                                    style: const TextStyle(
-                                        color: AppColors.slateGrey,
-                                        fontSize: 12),
+                                    style: TextStyle(
+                                        color: palette.mutedInk, fontSize: 12),
                                   ),
                                   Text(
                                     '₱${_totalPrice.toStringAsFixed(0)}',
@@ -381,8 +388,8 @@ class _MenuRows extends StatelessWidget {
             padding: const EdgeInsets.only(top: 16, bottom: 10),
             child: Text(
               category.toUpperCase(),
-              style: const TextStyle(
-                color: AppColors.gold,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.secondary,
                 fontWeight: FontWeight.w700,
                 fontSize: 12,
                 letterSpacing: 1.6,
@@ -445,6 +452,7 @@ class _MenuRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final inCart = quantity > 0;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -457,7 +465,7 @@ class _MenuRow extends StatelessWidget {
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  color: AppColors.latte,
+                  color: palette.accentSoft,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 alignment: Alignment.center,
@@ -471,8 +479,8 @@ class _MenuRow extends StatelessWidget {
                     Text(item.name,
                         style: const TextStyle(fontWeight: FontWeight.w700)),
                     Text('₱${item.price.toStringAsFixed(0)}',
-                        style: const TextStyle(
-                            color: AppColors.slateGrey, fontSize: 12.5)),
+                        style:
+                            TextStyle(color: palette.mutedInk, fontSize: 12.5)),
                   ],
                 ),
               ),
@@ -491,7 +499,7 @@ class _MenuRow extends StatelessWidget {
                 BounceTap(
                   child: Container(
                     decoration: BoxDecoration(
-                      color: AppColors.espresso,
+                      color: palette.ink,
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Row(
@@ -499,7 +507,7 @@ class _MenuRow extends StatelessWidget {
                       children: [
                         IconButton(
                           icon: const Icon(Icons.remove, size: 16),
-                          color: AppColors.goldLight,
+                          color: palette.accent,
                           onPressed: onRemove,
                           constraints:
                               const BoxConstraints(minWidth: 32, minHeight: 32),
@@ -516,8 +524,8 @@ class _MenuRow extends StatelessWidget {
                               '$quantity',
                               key: ValueKey(quantity),
                               textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                color: Colors.white,
+                              style: TextStyle(
+                                color: palette.onDarkSurface,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -525,7 +533,7 @@ class _MenuRow extends StatelessWidget {
                         ),
                         IconButton(
                           icon: const Icon(Icons.add, size: 16),
-                          color: AppColors.goldLight,
+                          color: palette.accent,
                           onPressed: onAdd,
                           constraints:
                               const BoxConstraints(minWidth: 32, minHeight: 32),

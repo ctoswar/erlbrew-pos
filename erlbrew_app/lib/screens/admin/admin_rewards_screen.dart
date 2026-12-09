@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../services/pos_api_service.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/mission_icons.dart';
 import '../../utils/reward_icons.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/fade_slide_in.dart';
@@ -125,8 +126,8 @@ class _AdminRewardsScreenState extends State<AdminRewardsScreen> {
         ),
         child: Container(
           padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
-          decoration: const BoxDecoration(
-            color: Colors.white,
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surface,
             borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           ),
           child: Form(
@@ -141,7 +142,8 @@ class _AdminRewardsScreenState extends State<AdminRewardsScreen> {
                     height: 4,
                     margin: const EdgeInsets.only(bottom: 16),
                     decoration: BoxDecoration(
-                      color: AppColors.latte,
+                      color:
+                          Theme.of(context).extension<AppPalette>()!.accentSoft,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -268,8 +270,10 @@ class _AdminRewardsScreenState extends State<AdminRewardsScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child:
-                const Text('Remove', style: TextStyle(color: AppColors.error)),
+            child: Text(
+              'Remove',
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           ),
         ],
       ),
@@ -315,6 +319,9 @@ class _AdminRewardsScreenState extends State<AdminRewardsScreen> {
         text: existing?['points_reward']?.toString() ?? '50');
     String repeatInterval =
         (existing?['repeat_interval'] ?? 'daily').toString();
+    final initialIcon =
+        missionIconChoiceFromKey(existing?['iconKey']?.toString());
+    MissionIconChoice? pickedIcon;
     final formKey = GlobalKey<FormState>();
 
     showModalBottomSheet(
@@ -327,8 +334,8 @@ class _AdminRewardsScreenState extends State<AdminRewardsScreen> {
         ),
         child: Container(
           padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
-          decoration: const BoxDecoration(
-            color: Colors.white,
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surface,
             borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           ),
           child: Form(
@@ -343,7 +350,8 @@ class _AdminRewardsScreenState extends State<AdminRewardsScreen> {
                     height: 4,
                     margin: const EdgeInsets.only(bottom: 16),
                     decoration: BoxDecoration(
-                      color: AppColors.latte,
+                      color:
+                          Theme.of(context).extension<AppPalette>()!.accentSoft,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -355,12 +363,39 @@ class _AdminRewardsScreenState extends State<AdminRewardsScreen> {
                 const SizedBox(height: 6),
                 Text(
                   'Customers earn bonus points by completing this challenge.',
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodySmall
-                      ?.copyWith(color: AppColors.slateGrey),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                 ),
                 const SizedBox(height: 18),
+                DropdownButtonFormField<MissionIconChoice>(
+                  initialValue: initialIcon,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Mission icon'),
+                  items: missionIconChoices
+                      .map((choice) => DropdownMenuItem<MissionIconChoice>(
+                            value: choice,
+                            child: Row(
+                              children: [
+                                Icon(
+                                  choice.icon,
+                                  color:
+                                      Theme.of(context).colorScheme.secondary,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    choice.label,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ))
+                      .toList(),
+                  onChanged: (value) => pickedIcon = value,
+                ),
+                const SizedBox(height: 14),
                 TextFormField(
                   controller: titleController,
                   decoration: const InputDecoration(
@@ -445,6 +480,7 @@ class _AdminRewardsScreenState extends State<AdminRewardsScreen> {
                           targetOrders: target,
                           pointsReward: reward,
                           repeatInterval: repeatInterval,
+                          iconKey: (pickedIcon ?? initialIcon).key,
                         );
                       } else {
                         await PosApiService.instance.createMission(
@@ -453,6 +489,7 @@ class _AdminRewardsScreenState extends State<AdminRewardsScreen> {
                           targetOrders: target,
                           pointsReward: reward,
                           repeatInterval: repeatInterval,
+                          iconKey: (pickedIcon ?? initialIcon).key,
                         );
                       }
                       await _loadMissions();
@@ -491,8 +528,10 @@ class _AdminRewardsScreenState extends State<AdminRewardsScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child:
-                const Text('Remove', style: TextStyle(color: AppColors.error)),
+            child: Text(
+              'Remove',
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           ),
         ],
       ),
@@ -608,7 +647,9 @@ class _AdminRewardsScreenState extends State<AdminRewardsScreen> {
                         width: 46,
                         height: 46,
                         decoration: BoxDecoration(
-                          color: AppColors.latte,
+                          color: Theme.of(context)
+                              .extension<AppPalette>()!
+                              .accentSoft,
                           borderRadius: BorderRadius.circular(14),
                         ),
                         alignment: Alignment.center,
@@ -637,28 +678,36 @@ class _AdminRewardsScreenState extends State<AdminRewardsScreen> {
                                     padding: const EdgeInsets.symmetric(
                                         horizontal: 6, vertical: 2),
                                     decoration: BoxDecoration(
-                                      color: AppColors.slateGrey
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant
                                           .withValues(alpha: 0.12),
                                       borderRadius: BorderRadius.circular(6),
                                     ),
-                                    child: const Text('Inactive',
+                                    child: Text('Inactive',
                                         style: TextStyle(
                                             fontSize: 10,
                                             fontWeight: FontWeight.w700,
-                                            color: AppColors.slateGrey)),
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .onSurfaceVariant)),
                                   ),
                                 ],
                               ],
                             ),
                             const SizedBox(height: 2),
                             Text(item['description']?.toString() ?? '',
-                                style: const TextStyle(
-                                    color: AppColors.slateGrey,
+                                style: TextStyle(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
                                     fontSize: 12.5)),
                             const SizedBox(height: 4),
                             Text('${item['points_cost']} pts',
-                                style: const TextStyle(
-                                    color: AppColors.matchaDark,
+                                style: TextStyle(
+                                    color: Theme.of(context)
+                                        .extension<AppPalette>()!
+                                        .positive,
                                     fontWeight: FontWeight.w700,
                                     fontSize: 12.5)),
                           ],
@@ -666,12 +715,12 @@ class _AdminRewardsScreenState extends State<AdminRewardsScreen> {
                       ),
                       IconButton(
                         icon: const Icon(Icons.edit_outlined, size: 20),
-                        color: AppColors.coffeeBrown,
+                        color: Theme.of(context).colorScheme.primary,
                         onPressed: () => _openEditor(existing: item),
                       ),
                       IconButton(
                         icon: const Icon(Icons.delete_outline, size: 20),
-                        color: AppColors.error,
+                        color: Theme.of(context).colorScheme.error,
                         onPressed: () => _deleteReward(item),
                       ),
                     ],
@@ -720,16 +769,9 @@ class _AdminRewardsScreenState extends State<AdminRewardsScreen> {
                   padding: const EdgeInsets.all(14),
                   child: Row(
                     children: [
-                      Container(
-                        width: 46,
-                        height: 46,
-                        decoration: BoxDecoration(
-                          color: AppColors.gold.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(item['emoji']?.toString() ?? '🎯',
-                            style: const TextStyle(fontSize: 22)),
+                      MissionIcon(
+                        iconKey: item['iconKey']?.toString(),
+                        title: item['title']?.toString(),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -749,31 +791,39 @@ class _AdminRewardsScreenState extends State<AdminRewardsScreen> {
                                     padding: const EdgeInsets.symmetric(
                                         horizontal: 6, vertical: 2),
                                     decoration: BoxDecoration(
-                                      color: AppColors.slateGrey
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant
                                           .withValues(alpha: 0.12),
                                       borderRadius: BorderRadius.circular(6),
                                     ),
-                                    child: const Text('Inactive',
+                                    child: Text('Inactive',
                                         style: TextStyle(
                                             fontSize: 10,
                                             fontWeight: FontWeight.w700,
-                                            color: AppColors.slateGrey)),
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .onSurfaceVariant)),
                                   ),
                                 ],
                               ],
                             ),
                             const SizedBox(height: 2),
                             Text(item['description']?.toString() ?? '',
-                                style: const TextStyle(
-                                    color: AppColors.slateGrey,
+                                style: TextStyle(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
                                     fontSize: 12.5)),
                             const SizedBox(height: 4),
                             Text(
                               '${item['target']} orders · +${item['points_reward']} pts · '
                               '${_missionRepeatLabel(item['repeat_interval']?.toString())} · '
                               '$claims claimed${inactive ? ' · hidden' : ''}',
-                              style: const TextStyle(
-                                color: AppColors.matchaDark,
+                              style: TextStyle(
+                                color: Theme.of(context)
+                                    .extension<AppPalette>()!
+                                    .positive,
                                 fontWeight: FontWeight.w700,
                                 fontSize: 12,
                               ),
@@ -783,12 +833,12 @@ class _AdminRewardsScreenState extends State<AdminRewardsScreen> {
                       ),
                       IconButton(
                         icon: const Icon(Icons.edit_outlined, size: 20),
-                        color: AppColors.coffeeBrown,
+                        color: Theme.of(context).colorScheme.primary,
                         onPressed: () => _openMissionEditor(existing: item),
                       ),
                       IconButton(
                         icon: const Icon(Icons.delete_outline, size: 20),
-                        color: AppColors.error,
+                        color: Theme.of(context).colorScheme.error,
                         onPressed: () => _deleteMission(item),
                       ),
                     ],
@@ -832,7 +882,7 @@ class _ErrorPanel extends StatelessWidget {
         children: [
           Text('Error: $message',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.error)),
+              style: TextStyle(color: Theme.of(context).colorScheme.error)),
           const SizedBox(height: 12),
           ElevatedButton(
             onPressed: onRetry,

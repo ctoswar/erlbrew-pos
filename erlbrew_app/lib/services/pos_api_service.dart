@@ -80,7 +80,8 @@ class PosApiService {
     _currentCustomer = customer;
     // Cache the profile on every platform (web included) so the next cold
     // start paints the real name/points immediately.
-    await LocalCache.writeMap('erlbrew_profile_cache_v1', _customerToJson(customer));
+    await LocalCache.writeMap(
+        'erlbrew_profile_cache_v1', _customerToJson(customer));
     if (kIsWeb) return;
     final prefs = await SharedPreferences.getInstance();
     await _secureStorage.write(key: 'pos_token', value: token);
@@ -602,7 +603,16 @@ class PosApiService {
       headers: _headers,
     ));
     final data = _handleResponse(response);
-    return List<Map<String, dynamic>>.from(data as List);
+    return _missionsFromApi(data);
+  }
+
+  List<Map<String, dynamic>> _missionsFromApi(Object? data) {
+    return (data as List).map((item) {
+      final mission = Map<String, dynamic>.from(item as Map);
+      mission['iconKey'] =
+          (mission['iconKey'] ?? mission['icon_key'] ?? 'auto').toString();
+      return mission;
+    }).toList();
   }
 
   /// Claim a completed mission — awards its bonus points server-side.
@@ -623,7 +633,7 @@ class PosApiService {
       headers: _adminHeaders,
     ));
     final data = _handleResponse(response);
-    return List<Map<String, dynamic>>.from(data as List);
+    return _missionsFromApi(data);
   }
 
   /// Create an order-count mission (admin only)
@@ -636,6 +646,7 @@ class PosApiService {
     required int targetOrders,
     required int pointsReward,
     required String repeatInterval,
+    String iconKey = 'auto',
     String emoji = '🎯',
   }) async {
     final response = await _withTimeout(http.post(
@@ -648,6 +659,7 @@ class PosApiService {
         'target': targetOrders,
         'points_reward': pointsReward,
         'repeat_interval': repeatInterval,
+        'icon_key': iconKey,
         'emoji': emoji,
       }),
     ));
@@ -663,6 +675,7 @@ class PosApiService {
     int? targetOrders,
     int? pointsReward,
     String? repeatInterval,
+    String? iconKey,
     String? emoji,
     bool? isActive,
   }) async {
@@ -675,6 +688,7 @@ class PosApiService {
         if (targetOrders != null) 'target': targetOrders,
         if (pointsReward != null) 'points_reward': pointsReward,
         if (repeatInterval != null) 'repeat_interval': repeatInterval,
+        if (iconKey != null) 'icon_key': iconKey,
         if (emoji != null) 'emoji': emoji,
         if (isActive != null) 'is_active': isActive,
       }),

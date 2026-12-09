@@ -128,6 +128,7 @@ class _AdminDashboardState extends State<_AdminDashboard> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     if (_loading) {
       // Skeleton layout mirrors the dashboard: header card, two stat rows,
       // a few order tiles — reads as "content shaping up", not a dead screen.
@@ -166,7 +167,7 @@ class _AdminDashboardState extends State<_AdminDashboard> {
                 Text(
                   'Unable to load dashboard data.\n$_error',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: AppColors.error),
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
                 const SizedBox(height: 16),
                 ElevatedButton(
@@ -218,35 +219,39 @@ class _AdminDashboardState extends State<_AdminDashboard> {
                   ),
                   borderRadius: BorderRadius.circular(20),
                   border:
-                      Border.all(color: AppColors.gold.withValues(alpha: 0.3)),
+                      Border.all(color: palette.accent.withValues(alpha: 0.3)),
                 ),
                 child: Row(
                   children: [
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: AppColors.gold.withValues(alpha: 0.14),
+                        color: palette.accent.withValues(alpha: 0.14),
                         shape: BoxShape.circle,
                         border: Border.all(
-                            color: AppColors.gold.withValues(alpha: 0.4)),
+                            color: palette.accent.withValues(alpha: 0.4)),
                       ),
-                      child: const Icon(Icons.storefront,
-                          color: AppColors.goldLight),
+                      child: Icon(
+                        Icons.storefront,
+                        color: palette.accent,
+                      ),
                     ),
                     const SizedBox(width: 14),
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text('Erlbrew Café',
                               style: TextStyle(
-                                  color: Colors.white,
+                                  color: palette.onDarkSurface,
                                   fontWeight: FontWeight.w700,
                                   fontSize: 16)),
                           SizedBox(height: 2),
                           Text('Admin Dashboard',
                               style: TextStyle(
-                                  color: Colors.white70, fontSize: 12.5)),
+                                  color: palette.onDarkSurface
+                                      .withValues(alpha: 0.7),
+                                  fontSize: 12.5)),
                         ],
                       ),
                     ),
@@ -264,7 +269,7 @@ class _AdminDashboardState extends State<_AdminDashboard> {
                       icon: Icons.hourglass_top,
                       label: 'Preparing',
                       value: preparing,
-                      color: AppColors.gold,
+                      color: palette.accentStrong,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -273,7 +278,7 @@ class _AdminDashboardState extends State<_AdminDashboard> {
                       icon: Icons.check_circle_outline,
                       label: 'Ready',
                       value: ready,
-                      color: AppColors.matcha,
+                      color: palette.positive,
                     ),
                   ),
                 ],
@@ -289,7 +294,7 @@ class _AdminDashboardState extends State<_AdminDashboard> {
                       icon: Icons.people_outline,
                       label: 'Customers',
                       value: totalCustomers,
-                      color: AppColors.coffeeBrown,
+                      color: Theme.of(context).colorScheme.primary,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -298,7 +303,7 @@ class _AdminDashboardState extends State<_AdminDashboard> {
                       icon: Icons.card_giftcard_outlined,
                       label: 'Points Outstanding',
                       value: totalPointsIssued,
-                      color: AppColors.matchaDark,
+                      color: palette.positive,
                     ),
                   ),
                 ],
@@ -334,16 +339,16 @@ class _AdminDashboardState extends State<_AdminDashboard> {
                           '#${o['id']} · ${o['customer_name'] ?? 'Walk-in'}',
                           style: const TextStyle(fontWeight: FontWeight.w600)),
                       subtitle: Text(itemSummary,
-                          style: const TextStyle(
-                              color: AppColors.slateGrey, fontSize: 12.5)),
+                          style: TextStyle(
+                              color: palette.mutedInk, fontSize: 12.5)),
                       trailing: Text(
                         status,
                         style: TextStyle(
                           color: status.toLowerCase() == 'ready'
-                              ? AppColors.matcha
+                              ? palette.positive
                               : status.toLowerCase() == 'preparing'
-                                  ? AppColors.gold
-                                  : AppColors.slateGrey,
+                                  ? palette.accentStrong
+                                  : palette.mutedInk,
                           fontWeight: FontWeight.w700,
                           fontSize: 12,
                         ),
@@ -394,9 +399,13 @@ class _StatCard extends StatelessWidget {
               value: value,
               style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
             ),
-            Text(label,
-                style:
-                    const TextStyle(fontSize: 12, color: AppColors.slateGrey)),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
           ],
         ),
       ),

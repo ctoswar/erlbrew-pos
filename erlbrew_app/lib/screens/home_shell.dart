@@ -9,6 +9,7 @@ import '../services/pos_api_service.dart';
 import '../services/session_service.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
+import '../theme/theme_controller.dart';
 import '../utils/username_policy.dart';
 import '../widgets/animated_counter.dart';
 import '../widgets/empty_state.dart';
@@ -227,23 +228,23 @@ class _ProfileScreenState extends ConsumerState<_ProfileScreen> {
     );
     controller.dispose();
 
-    if (!mounted || updatedName == null || updatedName.isEmpty) return;
+    if (!context.mounted || updatedName == null || updatedName.isEmpty) return;
 
     try {
       final updated =
           await PosApiService.instance.updateProfile(name: updatedName);
-      if (!mounted) return;
+      if (!context.mounted || !mounted) return;
       _applyProfile(updated);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Name updated successfully.')),
       );
     } on PosApiServiceException catch (error) {
-      if (!mounted) return;
+      if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(error.message)),
       );
     } catch (_) {
-      if (!mounted) return;
+      if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Unable to update your name.')),
       );
@@ -294,11 +295,13 @@ class _ProfileScreenState extends ConsumerState<_ProfileScreen> {
     controller.dispose();
 
     final candidate = (updatedUsername ?? '').trim().toLowerCase();
-    if (!mounted || candidate.isEmpty || candidate == user.username) return;
+    if (!context.mounted || candidate.isEmpty || candidate == user.username) {
+      return;
+    }
 
     try {
       final updated = await PosApiService.instance.updateUsername(candidate);
-      if (!mounted) return;
+      if (!context.mounted || !mounted) return;
       _applyProfile(updated);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -306,12 +309,12 @@ class _ProfileScreenState extends ConsumerState<_ProfileScreen> {
         ),
       );
     } on PosApiServiceException catch (error) {
-      if (!mounted) return;
+      if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(error.message)),
       );
     } catch (_) {
-      if (!mounted) return;
+      if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Unable to update your username.')),
       );
@@ -319,10 +322,11 @@ class _ProfileScreenState extends ConsumerState<_ProfileScreen> {
   }
 
   Future<void> _showSettings(BuildContext context, AppUser user) async {
+    final palette = Theme.of(context).extension<AppPalette>()!;
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
-      backgroundColor: Colors.white,
+      backgroundColor: palette.raisedSurface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -336,12 +340,56 @@ class _ProfileScreenState extends ConsumerState<_ProfileScreen> {
               children: [
                 Text(
                   'Settings',
-                  style: Theme.of(context).textTheme.titleLarge,
+                  style: Theme.of(sheetContext).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 4),
-                const Text(
+                Text(
                   'Manage your account preferences',
-                  style: TextStyle(color: AppColors.slateGrey, fontSize: 13),
+                  style: TextStyle(color: palette.mutedInk, fontSize: 13),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Appearance',
+                  style: Theme.of(sheetContext).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                Builder(
+                  builder: (context) {
+                    final controller = ThemeControllerScope.of(context);
+                    return SegmentedButton<ThemeMode>(
+                      segments: const [
+                        ButtonSegment(
+                          value: ThemeMode.system,
+                          label: Text('System'),
+                          icon: Icon(Icons.settings_suggest_outlined),
+                        ),
+                        ButtonSegment(
+                          value: ThemeMode.light,
+                          label: Text('Light'),
+                          icon: Icon(Icons.light_mode_outlined),
+                        ),
+                        ButtonSegment(
+                          value: ThemeMode.dark,
+                          label: Text('Dark'),
+                          icon: Icon(Icons.dark_mode_outlined),
+                        ),
+                      ],
+                      selected: {controller.themeMode},
+                      onSelectionChanged: (selection) async {
+                        try {
+                          await controller.setThemeMode(selection.first);
+                        } catch (_) {
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content:
+                                  Text('Unable to save appearance setting.'),
+                            ),
+                          );
+                        }
+                      },
+                    );
+                  },
                 ),
                 const SizedBox(height: 16),
                 Card(
@@ -414,8 +462,7 @@ class _ProfileScreenState extends ConsumerState<_ProfileScreen> {
     final rewards = ref.watch(rewardsProvider);
     final ordersAsync = ref.watch(pickupOrdersProvider);
     final snapshot = rewards.value;
-    final user = snapshot?.profile ??
-        PosApiService.instance.currentCustomer;
+    final user = snapshot?.profile ?? PosApiService.instance.currentCustomer;
     final tier = snapshot?.tier ?? user?.tier ?? 'bronze';
     final points = snapshot?.points ?? user?.points ?? 0;
     final recentOrders = (ordersAsync.value ?? const []).take(5).toList();
@@ -432,8 +479,11 @@ class _ProfileScreenState extends ConsumerState<_ProfileScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.cloud_off_outlined,
-                          size: 42, color: AppColors.slateGrey),
+                      Icon(
+                        Icons.cloud_off_outlined,
+                        size: 42,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                       const SizedBox(height: 12),
                       Text(error.toString(), textAlign: TextAlign.center),
                       const SizedBox(height: 16),
@@ -469,11 +519,11 @@ class _ProfileScreenState extends ConsumerState<_ProfileScreen> {
             PressableScale(
               child: CircleAvatar(
                 radius: 36,
-                backgroundColor: AppColors.coffeeBrown,
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 child: Text(
                   user.name.isNotEmpty ? user.name[0].toUpperCase() : '?',
-                  style: const TextStyle(
-                      color: Colors.white,
+                  style: TextStyle(
+                      color: Theme.of(context).colorScheme.onPrimary,
                       fontSize: 28,
                       fontWeight: FontWeight.bold),
                 ),
@@ -487,14 +537,16 @@ class _ProfileScreenState extends ConsumerState<_ProfileScreen> {
             if (user.username.isNotEmpty)
               Center(
                 child: Text('@${user.username}',
-                    style: const TextStyle(
-                        color: AppColors.coffeeBrown,
+                    style: TextStyle(
+                        color: Theme.of(context).colorScheme.primary,
                         fontSize: 13,
                         fontWeight: FontWeight.w600)),
               ),
             Center(
               child: Text(user.email,
-                  style: const TextStyle(color: AppColors.slateGrey)),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  )),
             ),
             const SizedBox(height: 28),
 
@@ -597,7 +649,7 @@ class _ProfileScreenState extends ConsumerState<_ProfileScreen> {
                 await clearCustomerCaches();
                 ref.invalidate(rewardsProvider);
                 ref.invalidate(pickupOrdersProvider);
-                if (!mounted) return;
+                if (!context.mounted || !mounted) return;
                 Navigator.of(context).pushAndRemoveUntil(
                   fadeThrough(const LoginScreen()),
                   (route) => false,
@@ -645,19 +697,25 @@ class _ProfileScreenState extends ConsumerState<_ProfileScreen> {
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(
-                    color: AppColors.latte,
+                    color:
+                        Theme.of(context).extension<AppPalette>()!.accentSoft,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   alignment: Alignment.center,
-                  child: const Icon(Icons.receipt_long,
-                      size: 18, color: AppColors.coffeeBrown),
+                  child: Icon(
+                    Icons.receipt_long,
+                    size: 18,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
                 ),
                 title: Text(_orderSummary(entry.value),
                     style: const TextStyle(fontWeight: FontWeight.w600)),
                 subtitle: Text(
                   _formatOrderDate(entry.value['created_at']),
-                  style:
-                      const TextStyle(color: AppColors.slateGrey, fontSize: 12),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontSize: 12,
+                  ),
                 ),
                 trailing: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -668,8 +726,12 @@ class _ProfileScreenState extends ConsumerState<_ProfileScreen> {
                         style: const TextStyle(
                             fontWeight: FontWeight.w700, fontSize: 13)),
                     Text('+${entry.value['points_earned'] ?? 0} pts',
-                        style: const TextStyle(
-                            color: AppColors.matcha, fontSize: 11)),
+                        style: TextStyle(
+                          color: Theme.of(context)
+                              .extension<AppPalette>()!
+                              .positive,
+                          fontSize: 11,
+                        )),
                   ],
                 ),
               ),
@@ -683,12 +745,17 @@ class _ProfileScreenState extends ConsumerState<_ProfileScreen> {
   Widget _statColumn(String label, String value, IconData icon) {
     return Column(
       children: [
-        Icon(icon, size: 20, color: AppColors.coffeeBrown),
+        Icon(icon, size: 20, color: Theme.of(context).colorScheme.primary),
         const SizedBox(height: 4),
         Text(value,
             style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-        Text(label,
-            style: const TextStyle(color: AppColors.slateGrey, fontSize: 11)),
+        Text(
+          label,
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            fontSize: 11,
+          ),
+        ),
       ],
     );
   }

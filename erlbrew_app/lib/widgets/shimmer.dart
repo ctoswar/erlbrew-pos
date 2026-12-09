@@ -34,6 +34,7 @@ class _ShimmerBoxState extends State<ShimmerBox>
       animation: _controller,
       child: widget.child,
       builder: (context, child) {
+        final palette = context.palette;
         return ShaderMask(
           blendMode: BlendMode.srcATop,
           shaderCallback: (bounds) {
@@ -42,15 +43,15 @@ class _ShimmerBoxState extends State<ShimmerBox>
             // off-canvas, so the loop restart is invisible and the band
             // crosses the shape exactly once per cycle.
             final dx = bounds.width * (_controller.value * 2 - 1);
-            const shimmerGradient = LinearGradient(
+            final shimmerGradient = LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
-                AppColors.latte,
-                AppColors.latte,
-                AppColors.cream,
-                AppColors.latte,
-                AppColors.latte,
+                palette.accentSoft,
+                palette.accentSoft,
+                palette.raisedSurface,
+                palette.accentSoft,
+                palette.accentSoft,
               ],
               stops: [0.28, 0.42, 0.5, 0.58, 0.72],
             );
@@ -80,12 +81,13 @@ class SkeletonBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return ShimmerBox(
       child: Container(
         width: width,
         height: height,
         decoration: BoxDecoration(
-          color: AppColors.latte,
+          color: palette.accentSoft,
           borderRadius: radius,
         ),
       ),

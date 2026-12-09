@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 
 import '../services/firebase_auth_service.dart';
 import '../services/session_service.dart';
-import '../theme/app_theme.dart';
 import '../widgets/brand_mark.dart';
 import '../widgets/branded_loader.dart';
 import '../widgets/motion.dart';
@@ -64,7 +63,7 @@ class _AuthGateState extends State<AuthGate> {
     _precached = true;
     // Decode the logo before the splash needs it — no pop-in on first paint.
     unawaited(
-      precacheImage(const AssetImage('assets/images/erlbrew_logo.jpg'), context)
+      precacheImage(const AssetImage('assets/images/logo.png'), context)
           .catchError((_) {}),
     );
   }
@@ -161,8 +160,8 @@ class _AuthSplash extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Material(
-      color: AppColors.ivory,
+    return Material(
+      color: Theme.of(context).scaffoldBackgroundColor,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         mainAxisSize: MainAxisSize.min,

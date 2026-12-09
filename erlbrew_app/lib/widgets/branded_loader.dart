@@ -32,6 +32,7 @@ class _ErlbrewLoaderState extends State<ErlbrewLoader>
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final diameter = widget.size;
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -49,24 +50,24 @@ class _ErlbrewLoaderState extends State<ErlbrewLoader>
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  const CircularProgressIndicator(
+                  CircularProgressIndicator(
                     strokeWidth: 2.4,
-                    color: AppColors.gold,
-                    backgroundColor: AppColors.latte,
+                    color: palette.accentStrong,
+                    backgroundColor: palette.accentSoft,
                   ),
                   Padding(
                     padding: EdgeInsets.all(diameter * 0.185),
                     child: Transform.scale(
                       scale: breathe,
                       child: Container(
-                        decoration: const BoxDecoration(
-                          color: AppColors.coffeeBrown,
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.primary,
                           shape: BoxShape.circle,
                         ),
                         child: Icon(
                           Icons.coffee_rounded,
                           size: diameter * 0.34,
-                          color: AppColors.goldLight,
+                          color: Theme.of(context).colorScheme.onPrimary,
                         ),
                       ),
                     ),
@@ -81,8 +82,8 @@ class _ErlbrewLoaderState extends State<ErlbrewLoader>
           Text(
             widget.label!,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: AppColors.slateGrey,
+            style: TextStyle(
+              color: palette.mutedInk,
               fontSize: 12.5,
               fontWeight: FontWeight.w600,
               letterSpacing: 0.4,

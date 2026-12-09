@@ -45,6 +45,7 @@ class _LuxuryButtonState extends State<LuxuryButton> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return GestureDetector(
       onTapDown: (_) => _setPressed(true),
       onTapUp: (_) => _setPressed(false),
@@ -60,7 +61,7 @@ class _LuxuryButtonState extends State<LuxuryButton> {
           decoration: BoxDecoration(
             gradient: LinearGradient(
               colors: _disabled
-                  ? [AppColors.slateGrey, AppColors.slateGrey]
+                  ? [palette.mutedInk, palette.mutedInk]
                   : AppColors.onyxGradient,
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
@@ -68,15 +69,15 @@ class _LuxuryButtonState extends State<LuxuryButton> {
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: _disabled
-                  ? Colors.transparent
-                  : AppColors.gold.withValues(alpha: _pressed ? 0.85 : 0.6),
+                  ? palette.outline.withValues(alpha: 0)
+                  : palette.accent.withValues(alpha: _pressed ? 0.85 : 0.6),
               width: 1,
             ),
             boxShadow: _disabled || _pressed
                 ? []
                 : [
                     BoxShadow(
-                      color: AppColors.espresso.withValues(alpha: 0.35),
+                      color: palette.ink.withValues(alpha: 0.35),
                       blurRadius: 18,
                       offset: const Offset(0, 8),
                     ),
@@ -84,25 +85,25 @@ class _LuxuryButtonState extends State<LuxuryButton> {
           ),
           alignment: Alignment.center,
           child: widget.loading
-              ? const SizedBox(
+              ? SizedBox(
                   height: 22,
                   width: 22,
                   child: CircularProgressIndicator(
                     strokeWidth: 2.4,
-                    color: AppColors.goldLight,
+                    color: palette.accent,
                   ),
                 )
               : Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (widget.icon != null) ...[
-                      Icon(widget.icon, color: AppColors.goldLight, size: 18),
+                      Icon(widget.icon, color: palette.accent, size: 18),
                       const SizedBox(width: 10),
                     ],
                     Text(
                       widget.label,
                       style: GoogleFonts.quicksand(
-                        color: AppColors.goldLight,
+                        color: palette.accent,
                         fontWeight: FontWeight.w700,
                         fontSize: 14,
                         letterSpacing: 1.2,

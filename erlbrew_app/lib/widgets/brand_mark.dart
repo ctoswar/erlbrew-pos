@@ -12,13 +12,14 @@ class BrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     // Decode at roughly the displayed size (× device pixel ratio) instead of
     // full resolution — the logo is used at 148–172 logical px, so decoding a
     // 2000px JPEG on every mount is pure memory and GPU churn.
     final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 2.0;
     final cacheWidth = (width * dpr).round();
     final logo = Image.asset(
-      'assets/images/erlbrew_logo.jpg',
+      'assets/images/logo.png',
       width: width,
       fit: BoxFit.contain,
       filterQuality: FilterQuality.medium,
@@ -31,10 +32,19 @@ class BrandMark extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: AppColors.cream,
+        color: palette.raisedSurface,
         borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: AppColors.gold.withValues(alpha: 0.4), width: 1.2),
-        boxShadow: [AppColors.goldGlow],
+        border: Border.all(
+          color: palette.accent.withValues(alpha: 0.4),
+          width: 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: palette.accent.withValues(alpha: 0.18),
+            blurRadius: 30,
+            spreadRadius: 2,
+          ),
+        ],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(14),

@@ -27,13 +27,14 @@ class IosTabBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: AppColors.cream.withValues(alpha: 0.97),
-        border: const Border(top: BorderSide(color: AppColors.hairline)),
+        color: palette.raisedSurface.withValues(alpha: 0.97),
+        border: Border(top: BorderSide(color: palette.outline)),
         boxShadow: [
           BoxShadow(
-            color: AppColors.espresso.withValues(alpha: 0.06),
+            color: palette.ink.withValues(alpha: 0.06),
             blurRadius: 12,
             offset: const Offset(0, -4),
           ),
@@ -61,12 +62,13 @@ class IosTabBar extends StatelessWidget {
                   width: itemWidth - 6,
                   top: 6,
                   bottom: 6,
-                  child: const DecoratedBox(
+                  child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: AppColors.mist,
+                      color: palette.accentSoft,
                       borderRadius: BorderRadius.all(Radius.circular(18)),
                       border: Border.fromBorderSide(
-                        BorderSide(color: Color(0x2E4F806A)),
+                        BorderSide(
+                            color: palette.positive.withValues(alpha: 0.18)),
                       ),
                     ),
                   ),
@@ -110,6 +112,7 @@ class _IosTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Semantics(
       button: true,
       selected: selected,
@@ -132,11 +135,7 @@ class _IosTab extends StatelessWidget {
                 builder: (context, t, _) => Icon(
                   item.icon,
                   size: 21 + t * 1.5,
-                  color: Color.lerp(
-                    AppColors.slateGrey,
-                    AppColors.matchaDark,
-                    t,
-                  ),
+                  color: Color.lerp(palette.mutedInk, palette.accentStrong, t),
                 ),
               ),
               const SizedBox(height: 3),
@@ -147,7 +146,7 @@ class _IosTab extends StatelessWidget {
                 ),
                 curve: Curves.easeOutCubic,
                 style: TextStyle(
-                  color: selected ? AppColors.matchaDark : AppColors.slateGrey,
+                  color: selected ? palette.accentStrong : palette.mutedInk,
                   fontSize: 10.5,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                 ),

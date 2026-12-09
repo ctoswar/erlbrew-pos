@@ -25,20 +25,24 @@ class NotificationsScreen extends StatelessWidget {
         builder: (BuildContext context,
             AsyncSnapshot<QuerySnapshot<Map<String, dynamic>>> snapshot) {
           if (snapshot.hasError) {
-            return const Center(
+            return Center(
               child: Padding(
-                padding: EdgeInsets.all(32),
+                padding: const EdgeInsets.all(32),
                 child: Text(
                   'Could not load your notifications right now.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.slateGrey),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             );
           }
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(color: AppColors.gold),
+            return Center(
+              child: CircularProgressIndicator(
+                color: Theme.of(context).colorScheme.secondary,
+              ),
             );
           }
 
@@ -95,23 +99,24 @@ class _EmptyInbox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(Icons.notifications_none_rounded,
-              size: 64, color: AppColors.gold.withValues(alpha: 0.55)),
+              size: 64, color: palette.accent.withValues(alpha: 0.55)),
           const SizedBox(height: 12),
           const Text('No notifications yet',
               style: TextStyle(fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(horizontal: 40),
             child: Text(
               "Place an order and we'll let you know when it's in — "
               'and when it is ready for pickup.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.slateGrey, fontSize: 13),
+              style: TextStyle(color: palette.mutedInk, fontSize: 13),
             ),
           ),
         ],
@@ -133,12 +138,12 @@ IconData _iconForType(String type) {
   }
 }
 
-Color _iconColorForType(String type) {
+Color _iconColorForType(String type, BuildContext context) {
   switch (type) {
     case 'order_ready':
-      return AppColors.success;
+      return context.palette.positive;
     default:
-      return AppColors.gold;
+      return context.palette.accentStrong;
   }
 }
 
@@ -172,9 +177,10 @@ class _NotificationTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = _iconColorForType(type);
+    final palette = context.palette;
+    final color = _iconColorForType(type, context);
     return Material(
-      color: unread ? AppColors.latte : AppColors.cream,
+      color: unread ? palette.accentSoft : palette.raisedSurface,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         onTap: unread
@@ -189,8 +195,8 @@ class _NotificationTile extends StatelessWidget {
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: unread
-                  ? AppColors.gold.withValues(alpha: 0.35)
-                  : AppColors.hairline,
+                  ? palette.accent.withValues(alpha: 0.35)
+                  : palette.outline,
             ),
           ),
           child: Row(
@@ -220,15 +226,15 @@ class _NotificationTile extends StatelessWidget {
                             style: TextStyle(
                               fontWeight:
                                   unread ? FontWeight.w700 : FontWeight.w600,
-                              color: AppColors.espresso,
+                              color: palette.ink,
                             ),
                           ),
                         ),
                         const SizedBox(width: 8),
                         Text(
                           _relativeTime(),
-                          style: const TextStyle(
-                              fontSize: 11, color: AppColors.slateGrey),
+                          style:
+                              TextStyle(fontSize: 11, color: palette.mutedInk),
                         ),
                       ],
                     ),
@@ -236,9 +242,9 @@ class _NotificationTile extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         message,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
-                          color: AppColors.slateGrey,
+                          color: palette.mutedInk,
                         ),
                       ),
                     ],
@@ -251,8 +257,10 @@ class _NotificationTile extends StatelessWidget {
                   width: 9,
                   height: 9,
                   margin: const EdgeInsets.only(top: 4),
-                  decoration: const BoxDecoration(
-                      shape: BoxShape.circle, color: AppColors.gold),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: palette.accent,
+                  ),
                 ),
               ],
             ],
@@ -301,12 +309,13 @@ class NotificationBanner extends StatelessWidget {
           margin: const EdgeInsets.fromLTRB(14, 8, 14, 0),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            color: AppColors.onyx,
+            color: Theme.of(context).colorScheme.inverseSurface,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AppColors.gold.withValues(alpha: 0.4)),
+            border: Border.all(
+                color: context.palette.accent.withValues(alpha: 0.4)),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.25),
+                color: context.palette.ink.withValues(alpha: 0.25),
                 blurRadius: 18,
                 offset: const Offset(0, 8),
               ),
@@ -322,10 +331,13 @@ class NotificationBanner extends StatelessWidget {
                   height: 40,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: AppColors.gold.withValues(alpha: 0.18),
+                    color: context.palette.accent.withValues(alpha: 0.18),
                   ),
-                  child: const Icon(Icons.local_cafe_rounded,
-                      size: 22, color: AppColors.goldLight),
+                  child: Icon(
+                    Icons.local_cafe_rounded,
+                    size: 22,
+                    color: context.palette.accent,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -336,8 +348,8 @@ class NotificationBanner extends StatelessWidget {
                         title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColors.goldLight,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onInverseSurface,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -346,8 +358,11 @@ class NotificationBanner extends StatelessWidget {
                         message,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white70,
+                        style: TextStyle(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onInverseSurface
+                              .withValues(alpha: 0.8),
                           fontSize: 12,
                         ),
                       ),
@@ -359,8 +374,12 @@ class NotificationBanner extends StatelessWidget {
                     visualDensity: VisualDensity.compact,
                   ),
                   onPressed: onTap,
-                  child: const Text('View',
-                      style: TextStyle(color: AppColors.goldLight)),
+                  child: Text(
+                    'View',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onInverseSurface,
+                    ),
+                  ),
                 ),
               ],
             ),

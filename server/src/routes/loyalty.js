@@ -21,6 +21,18 @@ export default function loyaltyRouter(pool) {
     return value;
   };
 
+  const MISSION_ICON_KEYS = [
+    'auto', 'coffee', 'matcha', 'coldbrew', 'pastry', 'target', 'star',
+    'flame', 'gift', 'calendar', 'trophy', 'iced_coffee', 'bakery',
+  ];
+  const normalizeMissionIconKey = (value) => {
+    if (value === undefined || value === null || value === '') return 'auto';
+    if (typeof value !== 'string' || !MISSION_ICON_KEYS.includes(value)) {
+      return undefined;
+    }
+    return value;
+  };
+
   // Helper: tier from points balance (same thresholds as orders/customers)
   function tierFromPoints(points) {
     if (points >= 5000) return 'platinum';
@@ -178,7 +190,7 @@ export default function loyaltyRouter(pool) {
     const customerId = req.customer.sub;
     try {
       const [missions] = await pool.query(
-        'SELECT id, title, description, emoji, metric, target, points_reward, repeat_interval, created_at FROM loyalty_missions WHERE is_active = 1 ORDER BY id ASC'
+        'SELECT id, title, description, emoji, icon_key, metric, target, points_reward, repeat_interval, created_at FROM loyalty_missions WHERE is_active = 1 ORDER BY id ASC'
       );
       const [claims] = await pool.query(
         'SELECT mission_id, period_key FROM loyalty_mission_claims WHERE customer_id = ?',
@@ -301,7 +313,7 @@ export default function loyaltyRouter(pool) {
   router.get('/missions/all', authMiddleware, adminMiddleware, async (req, res) => {
     try {
       const [rows] = await pool.query(
-        'SELECT id, title, description, emoji, metric, target, points_reward, repeat_interval, is_active, created_at FROM loyalty_missions ORDER BY id ASC'
+        'SELECT id, title, description, emoji, icon_key, metric, target, points_reward, repeat_interval, is_active, created_at FROM loyalty_missions ORDER BY id ASC'
       );
       const [claimRows] = await pool.query(
         'SELECT mission_id, COUNT(*) AS claims FROM loyalty_mission_claims GROUP BY mission_id'
@@ -316,7 +328,7 @@ export default function loyaltyRouter(pool) {
 
   // POST /api/loyalty/missions — create mission (admin only)
   router.post('/missions', authMiddleware, adminMiddleware, async (req, res) => {
-    const { title, description, emoji, metric, target, points_reward, repeat_interval, is_active } = req.body;
+    const { title, description, emoji, icon_key, metric, target, points_reward, repeat_interval, is_active } = req.body;
     if (!title || typeof title !== 'string') {
       return res.status(400).json({ error: 'title is required' });
     }
@@ -325,6 +337,10 @@ export default function loyaltyRouter(pool) {
     }
     if (repeat_interval !== undefined && !MISSION_REPEATS.includes(repeat_interval)) {
       return res.status(400).json({ error: `repeat_interval must be one of: ${MISSION_REPEATS.join(', ')}` });
+    }
+    const iconKey = normalizeMissionIconKey(icon_key);
+    if (iconKey === undefined) {
+      return res.status(400).json({ error: `icon_key must be one of: ${MISSION_ICON_KEYS.join(', ')}` });
     }
     const intError = validateMissionInt(target, 'target') || validateMissionInt(points_reward, 'points_reward');
     if (intError) return res.status(400).json({ error: intError });
@@ -336,17 +352,17 @@ export default function loyaltyRouter(pool) {
     if (is_active !== undefined) finalActive = is_active ? 1 : 0;
     try {
       const [result] = await pool.query(
-        `INSERT INTO loyalty_missions (title, description, emoji, metric, target, points_reward, repeat_interval, is_active)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        [title, description || '', emoji || '🎯', finalMetric, target, points_reward, finalRepeat, finalActive]
+        `INSERT INTO loyalty_missions (title, description, emoji, icon_key, metric, target, points_reward, repeat_interval, is_active)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [title, description || '', emoji || '🎯', iconKey, finalMetric, target, points_reward, finalRepeat, finalActive]
       );
       await logAudit(pool, req, {
         action: 'mission_create',
         entityType: 'loyalty_mission',
         entityId: String(result.insertId),
-        details: { title, metric: finalMetric, target, points_reward, repeat_interval: finalRepeat },
+        details: { title, metric: finalMetric, target, points_reward, repeat_interval: finalRepeat, icon_key: iconKey },
       });
-      res.json({ id: result.insertId, title, description: description || '', emoji: emoji || '🎯', metric: finalMetric, target, points_reward, repeat_interval: finalRepeat, is_active: finalActive });
+      res.json({ id: result.insertId, title, description: description || '', emoji: emoji || '🎯', icon_key: iconKey, metric: finalMetric, target, points_reward, repeat_interval: finalRepeat, is_active: finalActive });
     } catch (e) {
       console.error(e);
       res.status(500).json({ error: 'DB error' });
@@ -356,13 +372,20 @@ export default function loyaltyRouter(pool) {
   // PUT /api/loyalty/missions/:id — update mission (admin only)
   router.put('/missions/:id', authMiddleware, adminMiddleware, async (req, res) => {
     const { id } = req.params;
-    const { title, description, emoji, metric, target, points_reward, repeat_interval, is_active } = req.body;
+    const { title, description, emoji, icon_key, metric, target, points_reward, repeat_interval, is_active } = req.body;
     try {
       const fields = [];
       const vals = [];
       if (title !== undefined) { fields.push('title = ?'); vals.push(title); }
       if (description !== undefined) { fields.push('description = ?'); vals.push(description); }
       if (emoji !== undefined) { fields.push('emoji = ?'); vals.push(emoji); }
+      if (icon_key !== undefined) {
+        const iconKey = normalizeMissionIconKey(icon_key);
+        if (iconKey === undefined) {
+          return res.status(400).json({ error: `icon_key must be one of: ${MISSION_ICON_KEYS.join(', ')}` });
+        }
+        fields.push('icon_key = ?'); vals.push(iconKey);
+      }
       if (metric !== undefined) {
         if (!MISSION_METRICS.includes(metric)) {
           return res.status(400).json({ error: `metric must be one of: ${MISSION_METRICS.join(', ')}` });

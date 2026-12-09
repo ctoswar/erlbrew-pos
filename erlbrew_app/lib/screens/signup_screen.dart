@@ -293,11 +293,11 @@ class _SignupScreenState extends State<SignupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Scaffold(
-      backgroundColor: AppColors.ivory,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: const Text('Join Erlbrew'),
-        backgroundColor: AppColors.ivory,
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -317,11 +317,11 @@ class _SignupScreenState extends State<SignupScreen> {
                     style: Theme.of(context).textTheme.displayMedium,
                   ),
                   const SizedBox(height: 6),
-                  const Text(
+                  Text(
                     'Create your account to collect points, discover rewards, and keep your pickup history close.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: AppColors.slateGrey,
+                      color: palette.mutedInk,
                       fontSize: 13.5,
                       height: 1.45,
                     ),
@@ -407,10 +407,10 @@ class _SignupScreenState extends State<SignupScreen> {
                         : null,
                   ),
                   const SizedBox(height: 8),
-                  const Text(
+                  Text(
                     'We will send a verification link to your email after signup.',
                     style: TextStyle(
-                      color: AppColors.slateGrey,
+                      color: palette.mutedInk,
                       fontSize: 12,
                     ),
                   ),
@@ -462,8 +462,8 @@ class _SignupScreenState extends State<SignupScreen> {
                           padding: const EdgeInsets.only(top: 12),
                           child: Text.rich(
                             TextSpan(
-                              style: const TextStyle(
-                                color: AppColors.slateGrey,
+                              style: TextStyle(
+                                color: palette.mutedInk,
                                 fontSize: 12.5,
                                 height: 1.4,
                               ),
@@ -471,8 +471,8 @@ class _SignupScreenState extends State<SignupScreen> {
                                 const TextSpan(text: 'I agree to the '),
                                 TextSpan(
                                   text: 'Terms of Service',
-                                  style: const TextStyle(
-                                    color: AppColors.matchaDark,
+                                  style: TextStyle(
+                                    color: palette.positive,
                                     fontWeight: FontWeight.w700,
                                     decoration: TextDecoration.underline,
                                   ),
@@ -481,8 +481,8 @@ class _SignupScreenState extends State<SignupScreen> {
                                 const TextSpan(text: ' and the '),
                                 TextSpan(
                                   text: 'Privacy Policy',
-                                  style: const TextStyle(
-                                    color: AppColors.matchaDark,
+                                  style: TextStyle(
+                                    color: palette.positive,
                                     fontWeight: FontWeight.w700,
                                     decoration: TextDecoration.underline,
                                   ),
@@ -497,11 +497,11 @@ class _SignupScreenState extends State<SignupScreen> {
                     ],
                   ),
                   if (_consentError)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 6, left: 16),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6, left: 16),
                       child: Text(
                         'Please agree to the Terms and Privacy Policy to create your account.',
-                        style: TextStyle(color: AppColors.error, fontSize: 12),
+                        style: TextStyle(color: palette.negative, fontSize: 12),
                       ),
                     ),
                   const SizedBox(height: 26),
@@ -531,6 +531,7 @@ class _PasswordChecklist extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Column(
@@ -547,20 +548,22 @@ class _PasswordChecklist extends StatelessWidget {
                     width: 17,
                     height: 17,
                     decoration: BoxDecoration(
-                      color: met ? AppColors.matcha : Colors.transparent,
+                      color: met
+                          ? palette.positive
+                          : palette.outline.withValues(alpha: 0),
                       shape: BoxShape.circle,
                       border: Border.all(
                         color: met
-                            ? AppColors.matcha
-                            : AppColors.slateGrey.withValues(alpha: 0.45),
+                            ? palette.positive
+                            : palette.mutedInk.withValues(alpha: 0.45),
                         width: 1.4,
                       ),
                     ),
                     child: met
-                        ? const Icon(
+                        ? Icon(
                             Icons.check_rounded,
                             size: 11,
-                            color: Colors.white,
+                            color: palette.onDarkSurface,
                           )
                         : const SizedBox.shrink(),
                   ),
@@ -570,7 +573,7 @@ class _PasswordChecklist extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: met ? FontWeight.w600 : FontWeight.w400,
-                      color: met ? AppColors.matchaDark : AppColors.slateGrey,
+                      color: met ? palette.positive : palette.mutedInk,
                     ),
                     child: Text(text),
                   ),

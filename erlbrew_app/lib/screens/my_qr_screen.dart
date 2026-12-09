@@ -14,6 +14,7 @@ class MyQrScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final user = PosApiService.instance.currentCustomer;
     if (user == null) {
       return Scaffold(
@@ -35,59 +36,66 @@ class MyQrScreen extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 32),
           child: FadeSlideIn(
             child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Show this at the counter',
-                style: Theme.of(context).textTheme.titleLarge,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'The barista scans this to add your points',
-                style: TextStyle(color: AppColors.slateGrey, fontSize: 13),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 32),
-              TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: 1),
-                duration: const Duration(milliseconds: 550),
-                curve: Curves.easeOutBack,
-                builder: (context, t, child) =>
-                    Transform.scale(scale: t, child: child),
-                child: Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(24),
-                    boxShadow: [AppColors.softShadow],
-                    border: Border.all(color: AppColors.latte),
-                  ),
-                  child: QrImageView(
-                    data: payload,
-                    size: 220,
-                    backgroundColor: Colors.white,
-                    eyeStyle: const QrEyeStyle(
-                      eyeShape: QrEyeShape.square,
-                      color: AppColors.espresso,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Show this at the counter',
+                  style: Theme.of(context).textTheme.titleLarge,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'The barista scans this to add your points',
+                  style: TextStyle(color: palette.mutedInk, fontSize: 13),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 32),
+                TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: 1),
+                  duration: const Duration(milliseconds: 550),
+                  curve: Curves.easeOutBack,
+                  builder: (context, t, child) =>
+                      Transform.scale(scale: t, child: child),
+                  child: Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: palette.raisedSurface,
+                      borderRadius: BorderRadius.circular(24),
+                      boxShadow: [
+                        BoxShadow(
+                          color: palette.ink.withValues(alpha: 0.08),
+                          blurRadius: 28,
+                          offset: const Offset(0, 14),
+                        ),
+                      ],
+                      border: Border.all(color: palette.accentSoft),
                     ),
-                    dataModuleStyle: const QrDataModuleStyle(
-                      dataModuleShape: QrDataModuleShape.square,
-                      color: AppColors.espresso,
+                    child: QrImageView(
+                      data: payload,
+                      size: 220,
+                      backgroundColor: palette.qrSurface,
+                      eyeStyle: QrEyeStyle(
+                        eyeShape: QrEyeShape.square,
+                        color: palette.onAccent,
+                      ),
+                      dataModuleStyle: QrDataModuleStyle(
+                        dataModuleShape: QrDataModuleShape.square,
+                        color: palette.onAccent,
+                      ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                user.name,
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
-              ),
-              Text(
-                user.email,
-                style: const TextStyle(color: AppColors.slateGrey, fontSize: 12.5),
-              ),
-            ],
+                const SizedBox(height: 20),
+                Text(
+                  user.name,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w700, fontSize: 16),
+                ),
+                Text(
+                  user.email,
+                  style: TextStyle(color: palette.mutedInk, fontSize: 12.5),
+                ),
+              ],
             ),
           ),
         ),

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../legal/legal_documents.dart';
-import '../theme/app_theme.dart';
 import '../widgets/page_transitions.dart';
 
 /// Terms / Privacy / Cookies, readable in-app. Every legal link in the app
@@ -73,8 +72,8 @@ class _LegalScreenState extends State<LegalScreen> {
                     const SizedBox(height: 8),
                     Text(
                       document.intro,
-                      style: const TextStyle(
-                        color: AppColors.slateGrey,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                         fontSize: 13,
                         height: 1.55,
                       ),
@@ -83,18 +82,19 @@ class _LegalScreenState extends State<LegalScreen> {
                     for (final section in document.sections) ...[
                       Text(
                         section.heading,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.w800,
                           fontSize: 14.5,
-                          color: AppColors.espresso,
+                          color: Theme.of(context).colorScheme.onSurface,
                         ),
                       ),
                       const SizedBox(height: 8),
                       for (final paragraph in section.paragraphs) ...[
                         Text(
                           paragraph,
-                          style: const TextStyle(
-                            color: AppColors.slateGrey,
+                          style: TextStyle(
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
                             fontSize: 13,
                             height: 1.6,
                           ),

@@ -1,11 +1,11 @@
 {
-    "name": "erlbrew_app",
-    "short_name": "erlbrew_app",
+    "name": "Erlbrew Café",
+    "short_name": "Erlbrew",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#0F0D0B",
+    "theme_color": "#D4A857",
+    "description": "Erlbrew Café rewards and pickup.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

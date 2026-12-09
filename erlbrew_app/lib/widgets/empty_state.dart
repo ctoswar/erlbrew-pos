@@ -22,6 +22,7 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0.0, end: 1.0),
       duration: const Duration(milliseconds: 420),
@@ -42,14 +43,14 @@ class EmptyState extends StatelessWidget {
               Container(
                 width: compact ? 52 : 64,
                 height: compact ? 52 : 64,
-                decoration: const BoxDecoration(
-                  color: AppColors.latte,
+                decoration: BoxDecoration(
+                  color: palette.accentSoft,
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
                   icon,
                   size: compact ? 24 : 30,
-                  color: AppColors.coffeeBrown.withValues(alpha: 0.75),
+                  color: palette.accentStrong.withValues(alpha: 0.75),
                 ),
               ),
               const SizedBox(height: 14),
@@ -57,7 +58,7 @@ class EmptyState extends StatelessWidget {
                 title,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: AppColors.espresso,
+                  color: palette.ink,
                   fontWeight: FontWeight.w700,
                   fontSize: compact ? 14 : 15.5,
                 ),
@@ -67,8 +68,8 @@ class EmptyState extends StatelessWidget {
                 Text(
                   subtitle!,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: AppColors.slateGrey,
+                  style: TextStyle(
+                    color: palette.mutedInk,
                     fontSize: 12.5,
                     height: 1.5,
                   ),

@@ -441,6 +441,7 @@ await pool.query(`
         title VARCHAR(128) NOT NULL,
         description TEXT,
         emoji VARCHAR(8) DEFAULT '🎯',
+        icon_key VARCHAR(24) NOT NULL DEFAULT 'auto',
         metric VARCHAR(24) NOT NULL DEFAULT 'orders',
         target INT NOT NULL,
         points_reward INT NOT NULL,
@@ -449,6 +450,11 @@ await pool.query(`
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       )
     `);
+    try {
+      await pool.query(`ALTER TABLE loyalty_missions ADD COLUMN icon_key VARCHAR(24) NOT NULL DEFAULT 'auto' AFTER emoji`);
+    } catch (error) {
+      if (error.code !== 'ER_DUP_FIELDNAME') throw error;
+    }
     console.log('loyalty_missions table ready');
 
     // One claim per customer per mission per period key

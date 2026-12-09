@@ -74,8 +74,8 @@ class _AdminMenuScreenState extends State<AdminMenuScreen> {
         padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
         child: Container(
           padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
-          decoration: const BoxDecoration(
-            color: Colors.white,
+          decoration: BoxDecoration(
+            color: Theme.of(ctx).colorScheme.surface,
             borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           ),
           child: Form(
@@ -91,7 +91,8 @@ class _AdminMenuScreenState extends State<AdminMenuScreen> {
                       height: 4,
                       margin: const EdgeInsets.only(bottom: 16),
                       decoration: BoxDecoration(
-                          color: AppColors.latte,
+                          color:
+                              Theme.of(ctx).extension<AppPalette>()!.accentSoft,
                           borderRadius: BorderRadius.circular(2)),
                     ),
                   ),
@@ -214,8 +215,10 @@ class _AdminMenuScreenState extends State<AdminMenuScreen> {
                 }
               }
             },
-            child:
-                const Text('Remove', style: TextStyle(color: AppColors.error)),
+            child: Text(
+              'Remove',
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           ),
         ],
       ),
@@ -266,10 +269,12 @@ class _AdminMenuScreenState extends State<AdminMenuScreen> {
                         selected: selected,
                         onSelected: (_) =>
                             setState(() => _selectedCategory = cat),
-                        selectedColor: AppColors.gold,
+                        selectedColor: Theme.of(context).colorScheme.secondary,
                         labelStyle: TextStyle(
-                            color:
-                                selected ? Colors.white : AppColors.espresso),
+                          color: selected
+                              ? Theme.of(context).colorScheme.onSecondary
+                              : Theme.of(context).colorScheme.onSurface,
+                        ),
                       );
                     },
                   ),
@@ -281,8 +286,10 @@ class _AdminMenuScreenState extends State<AdminMenuScreen> {
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: Text('${_filtered.length} items',
-                        style: const TextStyle(
-                            color: AppColors.slateGrey, fontSize: 12)),
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          fontSize: 12,
+                        )),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -318,9 +325,8 @@ class _AdminMenuScreenState extends State<AdminMenuScreen> {
             ),
       floatingActionButton: FloatingActionButton(
         heroTag: 'admin-menu-add',
-        backgroundColor: AppColors.gold,
         onPressed: () => _openEditor(),
-        child: const Icon(Icons.add, color: Colors.white),
+        child: const Icon(Icons.add),
       ),
     );
   }
@@ -369,8 +375,8 @@ class _MenuCard extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis),
             Text(item.category.toUpperCase(),
-                style: const TextStyle(
-                    color: AppColors.slateGrey,
+                style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                     fontSize: 10,
                     letterSpacing: 0.5)),
             const Spacer(),

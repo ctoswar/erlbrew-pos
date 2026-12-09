@@ -322,132 +322,133 @@ class _ProfileScreenState extends ConsumerState<_ProfileScreen> {
   }
 
   Future<void> _showSettings(BuildContext context, AppUser user) async {
-    final palette = Theme.of(context).extension<AppPalette>()!;
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
-      backgroundColor: palette.raisedSurface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (sheetContext) {
+        final palette = sheetContext.palette;
         return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Settings',
-                  style: Theme.of(sheetContext).textTheme.titleLarge,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Manage your account preferences',
-                  style: TextStyle(color: palette.mutedInk, fontSize: 13),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'Appearance',
-                  style: Theme.of(sheetContext).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 8),
-                Builder(
-                  builder: (context) {
-                    final controller = ThemeControllerScope.of(context);
-                    return SegmentedButton<ThemeMode>(
-                      segments: const [
-                        ButtonSegment(
-                          value: ThemeMode.system,
-                          label: Text('System'),
-                          icon: Icon(Icons.settings_suggest_outlined),
-                        ),
-                        ButtonSegment(
-                          value: ThemeMode.light,
-                          label: Text('Light'),
-                          icon: Icon(Icons.light_mode_outlined),
-                        ),
-                        ButtonSegment(
-                          value: ThemeMode.dark,
-                          label: Text('Dark'),
-                          icon: Icon(Icons.dark_mode_outlined),
-                        ),
-                      ],
-                      selected: {controller.themeMode},
-                      onSelectionChanged: (selection) async {
-                        try {
-                          await controller.setThemeMode(selection.first);
-                        } catch (_) {
-                          if (!context.mounted) return;
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content:
-                                  Text('Unable to save appearance setting.'),
-                            ),
-                          );
-                        }
-                      },
-                    );
-                  },
-                ),
-                const SizedBox(height: 16),
-                Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.person_outline),
-                    title: const Text('Name'),
-                    subtitle: Text(user.name),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () {
-                      Navigator.of(sheetContext).pop();
-                      _showEditName(context, user);
-                    },
+          child: SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Settings',
+                    style: Theme.of(sheetContext).textTheme.titleLarge,
                   ),
-                ),
-                const SizedBox(height: 8),
-                Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.alternate_email),
-                    title: const Text('Username'),
-                    subtitle: user.username.isNotEmpty
-                        ? Text('@${user.username}')
-                        : const Text('Not set yet — pick yours'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () {
-                      Navigator.of(sheetContext).pop();
-                      _showEditUsername(context, user);
-                    },
+                  const SizedBox(height: 4),
+                  Text(
+                    'Manage your account preferences',
+                    style: TextStyle(color: palette.mutedInk, fontSize: 13),
                   ),
-                ),
-                const SizedBox(height: 8),
-                Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.email_outlined),
-                    title: const Text('Email address'),
-                    subtitle: Text(user.email),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Appearance',
+                    style: Theme.of(sheetContext).textTheme.titleMedium,
                   ),
-                ),
-                const SizedBox(height: 8),
-                Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.lock_reset_outlined),
-                    title: const Text('Reset password'),
-                    subtitle:
-                        const Text('Send a secure reset link to your email'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () {
-                      Navigator.of(sheetContext).pop();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'Please visit the café and ask a staff member to reset your password.',
+                  const SizedBox(height: 8),
+                  Builder(
+                    builder: (context) {
+                      final controller = ThemeControllerScope.of(context);
+                      return SegmentedButton<ThemeMode>(
+                        segments: const [
+                          ButtonSegment(
+                            value: ThemeMode.system,
+                            label: Text('System'),
+                            icon: Icon(Icons.settings_suggest_outlined),
                           ),
-                        ),
+                          ButtonSegment(
+                            value: ThemeMode.light,
+                            label: Text('Light'),
+                            icon: Icon(Icons.light_mode_outlined),
+                          ),
+                          ButtonSegment(
+                            value: ThemeMode.dark,
+                            label: Text('Dark'),
+                            icon: Icon(Icons.dark_mode_outlined),
+                          ),
+                        ],
+                        selected: {controller.themeMode},
+                        onSelectionChanged: (selection) async {
+                          try {
+                            await controller.setThemeMode(selection.first);
+                          } catch (_) {
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content:
+                                    Text('Unable to save appearance setting.'),
+                              ),
+                            );
+                          }
+                        },
                       );
                     },
                   ),
-                ),
-              ],
+                  const SizedBox(height: 16),
+                  Card(
+                    child: ListTile(
+                      leading: const Icon(Icons.person_outline),
+                      title: const Text('Name'),
+                      subtitle: Text(user.name),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () {
+                        Navigator.of(sheetContext).pop();
+                        _showEditName(context, user);
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Card(
+                    child: ListTile(
+                      leading: const Icon(Icons.alternate_email),
+                      title: const Text('Username'),
+                      subtitle: user.username.isNotEmpty
+                          ? Text('@${user.username}')
+                          : const Text('Not set yet — pick yours'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () {
+                        Navigator.of(sheetContext).pop();
+                        _showEditUsername(context, user);
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Card(
+                    child: ListTile(
+                      leading: const Icon(Icons.email_outlined),
+                      title: const Text('Email address'),
+                      subtitle: Text(user.email),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Card(
+                    child: ListTile(
+                      leading: const Icon(Icons.lock_reset_outlined),
+                      title: const Text('Reset password'),
+                      subtitle:
+                          const Text('Send a secure reset link to your email'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () {
+                        Navigator.of(sheetContext).pop();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Please visit the café and ask a staff member to reset your password.',
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         );

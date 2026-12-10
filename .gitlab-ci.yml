@@ -35,7 +35,7 @@ cache:
     - .npm/
 
 .node-setup:
-  image: node:22
+  image: node:24
   before_script:
     - npm ci --no-audit --no-fund --cache "$npm_config_cache"
     - npm ci --no-audit --no-fund --cache "$npm_config_cache" --prefix server
